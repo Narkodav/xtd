@@ -5,16 +5,19 @@
 #include "xtd/debug/Checks.h"
 #include "xtd/utility/Functions.h"
 #include "xtd/allocators/Traits.h"
+#include <limits>
 
 namespace xtd::containers {
 
-    template<typename T>
+    template<typename T, typename Table>
 	class RobinHoodIteratorBase {
 	public:
-		using TableType = T;
-		using BucketType = typename TableType::BucketType;
+		using TableType = Table;
+		using BucketType = T;
 		using ValueType = typename BucketType::ValueType;
+		using ConstValueType = typename BucketType::ConstValueType;
 		using PointerType = ValueType*;
+		using ConstPointerType = const ValueType*;
 
 	private:
 		BucketType* _bucket;
@@ -25,27 +28,29 @@ namespace xtd::containers {
 			while(_bucket->unoccupied()) ++_bucket;
 		}
 
-		template <typename U>
-		requires std::convertible_to<const U *, BucketType *>
-		constexpr RobinHoodIteratorBase(U *bucket, TableType&) noexcept : _bucket(bucket) {
+		template <typename U, typename Ta>
+		requires std::convertible_to<const U *, BucketType *> && std::convertible_to<const Ta *, TableType *>
+		constexpr RobinHoodIteratorBase(U *bucket, Ta&) noexcept : _bucket(bucket) {
 			while(_bucket->unoccupied()) ++_bucket;
 		};
 
-		template <typename U>
-		requires std::convertible_to<const U *, ValueType *>
-		constexpr RobinHoodIteratorBase(RobinHoodIteratorBase<U> it) noexcept : _bucket(it.bucket()) {
-			while(_bucket->unoccupied()) ++_bucket;
-		};
+		template <typename U, typename Ta>
+		requires std::convertible_to<const U *, BucketType *> && std::convertible_to<const Ta *, TableType *>
+		constexpr RobinHoodIteratorBase(RobinHoodIteratorBase<U, Ta> it) noexcept : _bucket(it.bucket()) {};
 
-		template <typename U>
-		requires std::convertible_to<const U *, ValueType *>
-		constexpr RobinHoodIteratorBase operator=(RobinHoodIteratorBase<U> it) noexcept {
+		template <typename U, typename Ta>
+		requires std::convertible_to<const U *, BucketType *> && std::convertible_to<const Ta *, TableType *>
+		constexpr RobinHoodIteratorBase& operator=(RobinHoodIteratorBase<U, Ta> it) noexcept {
+			if(this == &it) return *this;
 			_bucket = it.bucket();
+			return *this;
 		};
 
-		constexpr ValueType &operator*() const noexcept { return value(); }
-		constexpr ValueType *operator->() const noexcept { return data(); }
-		constexpr RobinHoodIteratorBase &operator++() noexcept {
+		constexpr decltype(auto) operator*() const noexcept { return value(); }
+		constexpr decltype(auto) operator->() const noexcept { return data(); }
+		constexpr decltype(auto) operator*() noexcept { return value(); }
+		constexpr decltype(auto) operator->() noexcept { return data(); }
+		constexpr RobinHoodIteratorBase& operator++() noexcept {
 			++_bucket;
 			while(_bucket->unoccupied()) ++_bucket;
 			return *this;
@@ -63,12 +68,12 @@ namespace xtd::containers {
 		constexpr bool operator<=(const RobinHoodIteratorBase &other) const noexcept { return _bucket <= other._bucket; }
 		constexpr bool operator>(const RobinHoodIteratorBase &other) const noexcept { return _bucket > other._bucket; }
 		constexpr bool operator>=(const RobinHoodIteratorBase &other) const noexcept { return _bucket >= other._bucket; }
-		constexpr ValueType* data() noexcept { return _bucket->data(); }
-		constexpr const ValueType* data() const noexcept { return _bucket->data(); };
-		constexpr ValueType* value() noexcept { return _bucket->value(); }
-		constexpr const ValueType* value() const noexcept { return _bucket->value(); };
-		constexpr BucketType* bucket() noexcept { return _bucket; }
-		constexpr const BucketType* bucket() const noexcept { return _bucket; };
+		constexpr decltype(auto) data() noexcept { return _bucket->data.data(); }
+		constexpr decltype(auto) data() const noexcept { return _bucket->data.data(); };
+		constexpr decltype(auto) value() noexcept { return _bucket->data.value(); }
+		constexpr decltype(auto) value() const noexcept { return _bucket->data.value(); };
+		constexpr decltype(auto) bucket() noexcept { return _bucket; }
+		constexpr decltype(auto) bucket() const noexcept { return _bucket; };
 	};
 
 	template<typename S>
@@ -83,6 +88,7 @@ namespace xtd::containers {
 	template<typename T, typename S>
 	struct RobinHoodBucket : RobinHoodSentinelBucket<S> {
 		using ValueType = T;
+		using ConstValueType = const T;
 		using SizeType = S;
 		static inline const S _unoccupied = std::numeric_limits<S>::max();
 		Slot<T> data;
@@ -94,14 +100,14 @@ namespace xtd::containers {
 	};
 
     template<typename H, typename C, xtd::allocators::AllocatorT A, GrowthStrategyT G>
-    struct HashTableRobinHoodPolicy {
+    struct RobinHoodPolicy {
 		using HasherType = H;
 		using ComparatorType = C;
         using AllocatorType = A;
         using GrowthType = G;
     };
 
-	template<typename T, typename Policy, size_t initialCapacity = 16, float loadThreshold = 0.75f>
+	template<typename T, typename Policy, size_t initialCapacity = 16, float loadThreshold = 0.9f>
 	class RobinHoodTable {
 		static_assert(loadThreshold > 0 && loadThreshold <= 1.0f, "loadThreshold must be between 0 and 1 and cannot be exactly 0");
 		static_assert(initialCapacity > 0, "initialCapacity must be greater than 0");
@@ -118,10 +124,10 @@ namespace xtd::containers {
 		using AllocatorType = typename Policy::AllocatorType;
 		using GrowthType = typename Policy::GrowthType;
 
-		using IteratorType = RobinHoodIteratorBase<BucketType>;
-		using ConstIteratorType = RobinHoodIteratorBase<const BucketType>;
+		using Self = RobinHoodTable<ValueType, Policy, initialCapacity, loadThreshold>;
 
-        using Self = RobinHoodTable<ValueType, Policy, initialCapacity, loadThreshold>;
+		using IteratorType = RobinHoodIteratorBase<BucketType, Self>;
+		using ConstIteratorType = RobinHoodIteratorBase<const BucketType, const Self>;
 
         struct Policy {
             XTD_NO_UNIQUE_ADDRESS HasherType hasher;
@@ -137,13 +143,9 @@ namespace xtd::containers {
 		XTD_NO_UNIQUE_ADDRESS Policy _policy;
 
 	public:
-		RobinHoodTable() requires std::is_default_constructible_v<Policy> : _size(0), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity) {
-			sentinel()->setSentinel();
-		}
+		RobinHoodTable() requires std::is_default_constructible_v<Policy> : _policy(), _size(0), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity) {}
 		RobinHoodTable(Policy&& policy) requires std::is_default_constructible_v<Policy> 
-			: _policy(std::move(policy)), _size(0), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity) {
-			sentinel()->setSentinel();
-		}
+			: _policy(std::move(policy)), _size(0), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity) {}
 
 		~RobinHoodTable() {
 			clear();
@@ -151,9 +153,12 @@ namespace xtd::containers {
 		}
 
 		RobinHoodTable(const RobinHoodTable& other) requires std::is_default_constructible_v<Policy> 
-			: _size(other.size()), _begin(allocate(other.capacity())), _end(_begin + other.capacity()) {
+			: _policy({policyTypeCopyConstruction<HasherType>(other._policy.hasher), 
+				policyTypeCopyConstruction<ComparatorType>(other._policy.alloc), 
+				policyTypeCopyConstruction<AllocatorType>(other._policy.comparator), 
+				policyTypeCopyConstruction<GrowthType>(other._policy.growth)}), 
+			_size(other.size()), _begin(allocate(other.capacity())), _end(_begin + other.capacity()) {
 			copyOther(other);
-			sentinel()->setSentinel();
 		}
 
 		RobinHoodTable& operator=(const RobinHoodTable& other) {
@@ -164,7 +169,6 @@ namespace xtd::containers {
 			_size = other.size();
 			_begin = allocate(other.capacity());
 			_end = _begin + other.capacity();
-			sentinel()->setSentinel();
 
 			copyOther(other);
 			return *this;
@@ -175,7 +179,6 @@ namespace xtd::containers {
 			_begin = std::exchange(other._begin, other.allocate(initialCapacity));
 			_end = std::exchange(other._end, other._begin);
 			_size = std::exchange(other._size, 0);
-			other.sentinel()->setSentinel();
 		}
 
 		RobinHoodTable& operator=(RobinHoodTable&& other) {
@@ -187,7 +190,6 @@ namespace xtd::containers {
 			_begin = std::exchange(other._begin, other.allocate(initialCapacity));
 			_end = std::exchange(other._end, other._begin);
 			_size = std::exchange(other._size, 0);
-			other.sentinel()->setSentinel();
 
 			return *this;
 		}
@@ -195,13 +197,28 @@ namespace xtd::containers {
 		template<typename... Args>
 		BucketType* insert(Args&&... args) {
 			ValueType value(std::forward<Args>(args)...);
-			return insertImpl(value, _policy.hasher(value));
+			return findAndInsertImpl(value, _policy.hasher(value));
 		}
 
 		template<typename... Args>
 		BucketType* insert(SizeType hash, Args&&... args) {
 			ValueType value(std::forward<Args>(args)...);
 			XTD_DEBUG_VERIFY(hash == _policy.hasher(value), "Method was given an incorrect hash hint");
+			return findAndInsertImpl(value, hash);
+		}
+
+		template<typename... Args>
+		BucketType* insertUnchecked(Args&&... args) {
+			ValueType value(std::forward<Args>(args)...);
+			XTD_DEBUG_VERIFY(find(value) == end(), "Value already exists in the table");
+			return insertImpl(value, _policy.hasher(value));
+		}
+
+		template<typename... Args>
+		BucketType* insertUnchecked(SizeType hash, Args&&... args) {
+			ValueType value(std::forward<Args>(args)...);
+			XTD_DEBUG_VERIFY(hash == _policy.hasher(value), "Method was given an incorrect hash hint");
+			XTD_DEBUG_VERIFY(find(hash, value) == end(), "Value already exists in the table");
 			return insertImpl(value, hash);
 		}
 
@@ -224,21 +241,9 @@ namespace xtd::containers {
 		}
 		
 
-		constexpr BucketType* erase(BucketType* it) { return eraseImpl(it); }
-		
-		template<typename Key>
-		constexpr BucketType* erase(const Key& key) { return eraseImpl(key, _policy.hasher(key)); }
-
-		template<typename Key>
-		constexpr BucketType* erase(SizeType hash, const Key& key) { 
-			XTD_DEBUG_VERIFY(hash == _policy.hasher(key), "Method was given an incorrect hash hint");
-			return eraseImpl(key, hash); 
-		}
-
-		[[nodiscard]] constexpr BucketType* eraseAndAdvance(BucketType* it) {
-			eraseImpl(it);
-			if(it->unoccupied() && it < _end) ++it;
-			return it;
+		constexpr BucketType* erase(const BucketType* it) {
+			XTD_DEBUG_VERIFY(it >= begin() && it < end(), "Iterator doesn't belong to this table");
+			return eraseImpl(it);
 		}
 
 		void clear() {
@@ -257,16 +262,16 @@ namespace xtd::containers {
 			else rehashImpl(_size);
 		}
 
-        constexpr bool empty() const { return _size == 0; }
-        constexpr SizeType size() const { return _size; }
-		constexpr SizeType capacity() const { return _end - _begin; }
+        constexpr bool empty() const noexcept { return _size == 0; }
+        constexpr SizeType size() const noexcept { return _size; }
+		constexpr SizeType capacity() const noexcept { return _end - _begin; }
 
-        constexpr BucketType* begin() { return _begin; }
-        constexpr BucketType* end() { return _end; }
-        constexpr const BucketType* begin() const { return _begin; }
-        constexpr const BucketType* end() const { return _end; }
-        constexpr const BucketType* cbegin() const { return _begin; }
-        constexpr const BucketType* cend() const { return _end; }
+        constexpr BucketType* begin() noexcept { return _begin; }
+        constexpr BucketType* end() noexcept { return _end; }
+        constexpr const BucketType* begin() const noexcept { return _begin; }
+        constexpr const BucketType* end() const noexcept { return _end; }
+        constexpr const BucketType* cbegin() const noexcept { return _begin; }
+        constexpr const BucketType* cend() const noexcept { return _end; }
 
 		constexpr float loadFactor() const { return static_cast<float>(_size) / static_cast<float>(capacity()); }
 
@@ -281,7 +286,7 @@ namespace xtd::containers {
 					auto ideal = newBegin + (hash % newCapacity);
 					auto tmp = ideal;
 					SizeType distance = 0;
-					insertLoop<false, true>(*(it->data), distance, it->hash, tmp, newEnd, ideal);
+					insertLoop<false, true, false>(*(it->data), distance, it->hash, tmp, newBegin, newEnd, ideal);
 					it->data.destroy();
 				}
 			}
@@ -296,26 +301,37 @@ namespace xtd::containers {
 			if(loadFactor() >= loadThreshold) {
 				rehashImpl(_policy.growth.grow(capacity()));
 			}
-			++_size;
 			auto ideal = _begin + (hash % capacity());
 			auto it = ideal;
 			SizeType distance = 0;
 			// insert loop cannot fail because capacity is guaranteed to be present
-			return insertLoop<true, true>(value, distance, hash, it, _end, ideal);
+			return insertLoop<false>(value, distance, hash, it, _begin, _end, ideal);
 		}
 
-		template<bool checkUnique, bool firstHalf>
-		constexpr inline BucketType* insertLoop(ValueType& value, SizeType& distance, SizeType& hash, BucketType*& it, BucketType* end, BucketType* ideal) {
-			for(; it < end; ++it) {
+		constexpr inline BucketType* findAndInsertImpl(ValueType& value, SizeType hash) {
+			if(loadFactor() >= loadThreshold) {
+				rehashImpl(_policy.growth.grow(capacity()));
+			}
+			auto ideal = _begin + (hash % capacity());
+			auto it = ideal;
+			SizeType distance = 0;
+			// insert loop cannot fail because capacity is guaranteed to be present
+			return insertLoop<true>(value, distance, hash, it, _begin, _end, ideal);
+		}
+
+		template<bool checkUnique, bool firstInsert = true, bool incSize = true, bool firstHalf = true>
+		constexpr inline BucketType* insertLoop(ValueType& value, SizeType& distance, SizeType& hash, BucketType*& it, BucketType* begin, BucketType* end, BucketType* ideal) {
+			for(; it < end; ++it, ++distance) {
 				if(it->unoccupied()) {
 					it->distance = distance;
 					it->hash = hash;
 					it->data.moveOrCopy(value);
+					if constexpr(incSize) { ++_size; }
 					return it;
 				}
 				if constexpr (checkUnique) {
-					if(it->hash == hash && _policy.comparator(*(it->data), value)) {
-						it->data->destroy();
+					if(it->hash == hash && _policy.comparator(it->data.value(), value)) {
+						it->data.destroy();
 						it->data.moveOrCopy(value);
 						return it;
 					}
@@ -323,10 +339,12 @@ namespace xtd::containers {
 				if(it->distance < distance) {
 					xtd::utility::swap(it->distance, distance);
 					xtd::utility::swap(it->hash, hash);
-					xtd::utility::swap(*(it->data), value);
-					if constexpr (checkUnique) {
+					xtd::utility::swap(it->data.value(), value);
+					if constexpr (firstInsert) {
 						auto ret = it;
-						insertLoop<false, firstHalf>(value, distance, hash, it, ideal, ideal);
+						++it;
+						++distance;
+						insertLoop<false, false, incSize, firstHalf>(value, distance, hash, it, begin, end, ideal);
 						return ret;
 					}
 					else {
@@ -335,8 +353,10 @@ namespace xtd::containers {
 				}
 			}
 			if constexpr (firstHalf) {
-				it = _begin;
-				insertLoop<checkUnique, false>(value, distance, hash, it, ideal, ideal);
+				it = begin;
+				return insertLoop<checkUnique, firstInsert, incSize, false>(value, distance, hash, it, begin, ideal, ideal);
+			} else {
+				return _end;
 			}
 		}
 
@@ -347,32 +367,29 @@ namespace xtd::containers {
 		}
 
 		template<typename Key, bool firstPass>
-		constexpr inline const BucketType* findLoop(const Key& key, SizeType hash, SizeType distance, BucketType* it, BucketType* end, BucketType* ideal) const {
+		constexpr inline const BucketType* findLoop(const Key& key, SizeType hash, SizeType distance, const BucketType* it, const BucketType* end, const BucketType* ideal) const {
 			for(; it < end; ++it, ++distance) {
 				if(it->unoccupied() || it->distance < distance) return _end;
-				if(it->hash == hash && _policy.comparator(key, *(it->data))) return it;
+				if(it->hash == hash && _policy.comparator(key, it->data.value())) return it;
 			}
 			if constexpr(firstPass) {
 				it = _begin;
 				return findLoop<Key, false>(key, hash, distance, it, ideal, ideal);
+			} else {
+				return _end;
 			}
-			return _end;
 		}
 
-		template<typename Key>
-		constexpr BucketType* eraseImpl(const Key& key, SizeType hash) {
-			return eraseImpl(findImpl(key, hash));
-		}
-
-		template<typename Key>
-		constexpr BucketType* eraseImpl(BucketType* it) {
+		constexpr BucketType* eraseImpl(const BucketType* it) {
 			--_size;
-			eraseLoop<Key, true>(it, _end - 1, it);
-			return it;
+			// Const cast is safe since we have an assert in erase that the iterator belongs to the table and the table itself is not const
+			BucketType* start = const_cast<BucketType*>(it);
+			eraseLoop<true>(start, _end - 1, start);
+			return start;
 		}
 
-		template<typename Key, bool firstPass>
-		constexpr inline BucketType* eraseLoop(BucketType* it, BucketType* end, BucketType* border) const {
+		template<bool firstPass>
+		constexpr inline BucketType* eraseLoop(BucketType* it, BucketType* end, BucketType* border) {
 			for(;it < end; ++it) {
 				auto next = it + 1;
 				if(next->unoccupied() || next->distance == 0) {
@@ -383,7 +400,7 @@ namespace xtd::containers {
 				it->distance = next->distance - 1;
 				it->hash = next->hash;
 				it->data.destroy();
-				it->data.moveOrCopy(*(next->data));
+				it->data.moveOrCopy(next->data.value());
 			}
 			if constexpr(firstPass) {
 				auto next = _begin;
@@ -395,18 +412,23 @@ namespace xtd::containers {
 				it->distance = next->distance - 1;
 				it->hash = next->hash;
 				it->data.destroy();
-				it->data.moveOrCopy(*(next->data));
-				return eraseLoop<Key, false>(_begin, border, border);
+				it->data.moveOrCopy(next->data.value());
+				return eraseLoop<false>(_begin, border, border);
+			} else {
+				return _end;
 			}
-			return _end;
 		}
 
 		BucketType* allocate(SizeType size) {
-			return  _policy.alloc.allocate(size * sizeof(BucketType) + sizeof(SentinelBucketType), alignof(BucketType));
+			auto byteSize = size * sizeof(BucketType) + sizeof(SentinelBucketType);
+			auto data = reinterpret_cast<BucketType*>(_policy.alloc.allocate(byteSize, alignof(BucketType)));
+			std::memset(data, std::numeric_limits<uint8_t>::max(), byteSize);
+			reinterpret_cast<SentinelBucketType*>(data + size)->setSentinel();
+			return data;
 		}
 
-		BucketType* deallocate(BucketType* begin, BucketType* end) {
-			return _policy.alloc.deallocate(begin, (end - begin) * sizeof(BucketType) + sizeof(SentinelBucketType), alignof(BucketType));
+		void deallocate(BucketType* begin, BucketType* end) {
+			_policy.alloc.deallocate(begin, (end - begin) * sizeof(BucketType) + sizeof(SentinelBucketType), alignof(BucketType));
 		}
 
 		SentinelBucketType* sentinel() { return static_cast<SentinelBucketType*>(_end); }
@@ -416,13 +438,10 @@ namespace xtd::containers {
 			auto it = _begin;
 			auto itOther = other._begin;
 			for(; it < _end; ++it, ++itOther) {
-				if(it->occupied()) {
+				if(itOther->occupied()) {
 					it->hash = itOther->hash;
 					it->distance = itOther->distance;
-					it->data.copy(*(itOther->data));
-				}
-				else {
-					it->setUnoccupied();
+					it->data.copy(itOther->data.value());
 				}
 			}
 		}

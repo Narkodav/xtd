@@ -1,4 +1,5 @@
 #pragma once
+#include "xtd/Macros.h"
 #include "xtd/containers/Vector.h"
 #include "xtd/containers/StringView.h"
 
@@ -7,7 +8,7 @@
 #include <utility>
 
 namespace xtd::containers {
-    template<std::integral T, typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, VectorGrowthPowerOfTwo>>
+    template<std::integral T, typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
     class StringBase : public SpanFunctions<Vector<T, Policy>, T, size_t, ContiguousIteratorBase<const T>> {
     public:
         using ValueType = T;
@@ -24,8 +25,8 @@ namespace xtd::containers {
         using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
 
         struct Policy {
-            [[no_unique_address]] AllocatorType alloc;
-            [[no_unique_address]] GrowthType growth;
+            XTD_NO_UNIQUE_ADDRESS AllocatorType alloc;
+            XTD_NO_UNIQUE_ADDRESS GrowthType growth;
         };
 
         struct RawParts {
@@ -33,7 +34,7 @@ namespace xtd::containers {
             PointerType end;
             PointerType cap;
 
-            [[no_unique_address]] Policy policy;
+            XTD_NO_UNIQUE_ADDRESS Policy policy;
 
             void cleanup() {
                 for(auto* it = begin; it < end; ++it) it->~ValueType();
@@ -46,7 +47,7 @@ namespace xtd::containers {
         PointerType _end;
         PointerType _cap;
 
-        [[no_unique_address]] Policy _policy;
+        XTD_NO_UNIQUE_ADDRESS Policy _policy;
 
     public:
         StringBase() requires(std::is_default_constructible_v<Policy>) : _policy(Policy()) {
@@ -411,10 +412,10 @@ namespace xtd::containers {
 
     static_assert(VectorContainerType<StringBase<char>>, "StringBase must satisfy ContiguousContainerType");
 
-    template<typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, VectorGrowthPowerOfTwo>>
+    template<typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
     using CustomString = StringBase<char, Policy>;
 
-    template<typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, VectorGrowthPowerOfTwo>>
+    template<typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
     using CustomWString = StringBase<wchar_t, Policy>;
     
     using String = CustomString<>;

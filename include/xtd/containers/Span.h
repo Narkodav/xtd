@@ -67,7 +67,7 @@ namespace xtd::containers {
         using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
 
     private:
-        T* _begin;
+        T* _begin = nullptr;
 
     public:
         constexpr Span() noexcept = default;
@@ -104,8 +104,8 @@ namespace xtd::containers {
         constexpr inline PointerType data() { return _begin; }
         constexpr inline const PointerType data() const { return _begin; }
 
-        constexpr ValueType& back() { return end()[-1]; }
-        constexpr const ValueType& back() const { return end()[-1]; }
+        constexpr ValueType& back() { return _begin[_size - 1]; }
+        constexpr const ValueType& back() const { return _begin[_size - 1]; }
 
         constexpr ValueType& front() { return _begin[0]; }
         constexpr const ValueType& front() const { return _begin[0]; }
@@ -125,8 +125,8 @@ namespace xtd::containers {
         using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
 
     private:
-        T* _begin;
-        T* _end;
+        T* _begin = nullptr;
+        T* _end = nullptr;
 
     public:
         constexpr Span() noexcept = default;

@@ -24,32 +24,8 @@ namespace xtd::containers {
         typename A::Alloc;
         typename A::Growth;
     };
-
-    struct VectorGrowthPowerOfTwo {
-        inline size_t grow(size_t cap) noexcept {
-            // Prevent stalling at cap 0
-            return (cap + 1) * 2;
-        }
-    };
-
-    struct VectorGrowthGoldenRatio {
-        inline size_t grow(size_t cap) noexcept {
-            // Prevent stalling at cap 0
-            return (cap + 1) + (cap + 1) / 2;
-        }
-    };
-
-    // template<typename T, VectorPolicyT Policy = VectorPolicy<NewAllocator, VectorGrowthPowerOfTwo>>
-    // class Vector;
-
-    // template<typename T, typename Policy> 
-    // struct DerivedTraits<Vector<T, Policy>> { 
-    //     using ValueType = T;
-    //     using Alloc = typename Policy::Alloc;
-    //     using Growth = typename Policy::Growth;
-    // };
     
-    template<typename T, typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, VectorGrowthPowerOfTwo>>
+    template<typename T, typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
     class Vector : public SpanFunctions<Vector<T, Policy>, T, size_t, ContiguousIteratorBase<const T>> {
     public:
         using ValueType = T;
@@ -101,16 +77,16 @@ namespace xtd::containers {
 
         Vector(SizeType size) requires(std::is_default_constructible_v<Policy> && std::is_default_constructible_v<ValueType>) : _policy(Policy()) {
             init(alloc(size), size, size);
-            for(auto it = _begin; it < _end; ++it) constructAt(it);
+            for(auto it = _begin; it < _end; ++it) xtd::memory::constructAt(it);
         }
 
         explicit Vector(SizeType size, Policy&& policy) requires(std::is_default_constructible_v<ValueType>) : _policy(std::move(policy)) {
             init(alloc(size), size, size);
-            for(auto it = _begin; it < _end; ++it) constructAt(it);
+            for(auto it = _begin; it < _end; ++it) xtd::memory::constructAt(it);
         }
 
         Vector(const Vector& other) requires (std::is_copy_constructible_v<ValueType>)
-        : _policy({allocatorCopyConstruction(other._policy.alloc), growthCopyConstruction(other._policy.growth)}) {
+        : _policy({policyTypeCopyConstruction<AllocatorType>(other._policy.alloc), policyTypeCopyConstruction<GrowthType>(other._policy.growth)}) {
             auto size = other.size();
             auto cap = other.capacity();
             init(alloc(size), size, cap);
@@ -376,34 +352,6 @@ namespace xtd::containers {
 
         inline void copyFrom(PointerType src, size_t size) {
             for(PointerType it; it < _begin + size; ++it, ++src) { xtd::memory::copyTo(it, *src); }
-        }
-
-        static AllocatorType allocatorCopyConstruction(const AllocatorType& other) {
-            if constexpr (requires (const AllocatorType& other) {
-                { AllocatorType::onCopyConstruction(other) } -> std::convertible_to<AllocatorType>;
-            }) {
-                return AllocatorType::onCopyConstruction(other);
-            }
-            else if constexpr (std::is_copy_constructible_v<AllocatorType>) {
-                return other.allocator();
-            }
-            else {
-                static_assert(false, "AllocatorType is not copy constructible and doesn't implement onCopyConstruction method");
-            }
-        }
-
-        static GrowthType growthCopyConstruction(const GrowthType& other) {
-            if constexpr (requires (const GrowthType& other) {
-                { GrowthType::onCopyConstruction(other) } -> std::convertible_to<GrowthType>;
-            }) {
-                return GrowthType::onCopyConstruction(other);
-            }
-            else if constexpr (std::is_copy_constructible_v<GrowthType>) {
-                return other.growth();
-            }
-            else {
-                static_assert(false, "GrowthType is not copy constructible and doesn't implement onCopyConstruction method");
-            }
         }
     };
 

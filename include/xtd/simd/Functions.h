@@ -8,6 +8,7 @@
 #endif
 
 #include <cstdint>
+#include <cstddef>
 
 // Defines `T op T` and `T& op= T` for a binary intrinsic.
 #define XTD_DETAIL_SIMD_OP(T, OP, INTRIN)                                                  \
@@ -159,17 +160,17 @@ namespace xtd::simd {
             static constexpr int lanes = 4;
             __m128i v;
     
-            constexpr I32x4() = default;
-            constexpr explicit I32x4(__m128i x) : v(x) {}
-            constexpr explicit I32x4(int32_t s) : v(_mm_set1_epi32(s)) {}
-            constexpr I32x4(int32_t a, int32_t b, int32_t c, int32_t d) : v(_mm_setr_epi32(a, b, c, d)) {}
+            I32x4() = default;
+            explicit I32x4(__m128i x) : v(x) {}
+            explicit I32x4(int32_t s) : v(_mm_set1_epi32(s)) {}
+            I32x4(int32_t a, int32_t b, int32_t c, int32_t d) : v(_mm_setr_epi32(a, b, c, d)) {}
 
-            constexpr static I32x4 zero() { return I32x4(_mm_setzero_si128()); }
+            static I32x4 zero() { return I32x4(_mm_setzero_si128()); }
             static I32x4 load(const int* p) { return I32x4(_mm_load_si128(reinterpret_cast<const __m128i*>(p))); }
             static I32x4 loadu(const int* p) { return I32x4(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p))); }
             void store(int* p) const { _mm_store_si128(reinterpret_cast<__m128i*>(p), v); }
             void storeu(int* p) const { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
-            constexpr int get(int i) const { alignas(16) int t[4]; store(t); return t[i]; }
+            int get(int i) const { alignas(16) int t[4]; store(t); return t[i]; }
         };
     
         namespace detail {
@@ -236,22 +237,26 @@ namespace xtd::simd {
             static constexpr int lanes = 16;
             __m128i v;
     
-            constexpr I8x16() = default;
-            constexpr explicit I8x16(__m128i x) : v(x) {}
-            constexpr explicit I8x16(int8_t s) : v(_mm_set1_epi8(s)) {}
+            I8x16() = default;
+            explicit I8x16(__m128i x) : v(x) {}
+            explicit I8x16(int8_t s) : v(_mm_set1_epi8(s)) {}
+            explicit I8x16(std::byte s) : v(_mm_set1_epi8(static_cast<int8_t>(s))) {}
 
-            constexpr I8x16& operator=(int8_t s) { v = _mm_set1_epi8(s); return *this; }
+            I8x16& operator=(int8_t s) { v = _mm_set1_epi8(s); return *this; }
+            I8x16& operator=(std::byte s) { v = _mm_set1_epi8(static_cast<int8_t>(s)); return *this; }
 
-            constexpr I8x16(int8_t a, int8_t b, int8_t c, int8_t d, int8_t e, int8_t f, int8_t g, int8_t h,
+            I8x16(int8_t a, int8_t b, int8_t c, int8_t d, int8_t e, int8_t f, int8_t g, int8_t h,
                 int8_t i, int8_t j, int8_t k, int8_t l, int8_t m, int8_t n, int8_t o, int8_t p) 
                 : v(_mm_setr_epi8(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p)) {}
 
-            constexpr static I8x16 zero() { return I8x16(_mm_setzero_si128()); }
+            static I8x16 zero() { return I8x16(_mm_setzero_si128()); }
             static I8x16 load(const int8_t* p) { return I8x16(_mm_load_si128(reinterpret_cast<const __m128i*>(p))); }
             static I8x16 loadu(const int8_t* p) { return I8x16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p))); }
+            static I8x16 load(const std::byte* p) { return I8x16(_mm_load_si128(reinterpret_cast<const __m128i*>(p))); }
+            static I8x16 loadu(const std::byte* p) { return I8x16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p))); }
             void store(int8_t* p) const { _mm_store_si128(reinterpret_cast<__m128i*>(p), v); }
             void storeu(int8_t* p) const { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
-            constexpr int get(int8_t i) const { alignas(16) int8_t t[16]; store(t); return t[i]; }
+            int get(int8_t i) const { alignas(16) int8_t t[16]; store(t); return t[i]; }
         };
     
         XTD_DETAIL_SIMD_OP(I8x16, +, _mm_add_epi8)

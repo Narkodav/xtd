@@ -10,6 +10,7 @@ namespace xtd::containers {
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
+        using ConstPointerType = const ValueType*;
         using Self = ContiguousIteratorBase<ValueType>;
 
     protected:
@@ -23,52 +24,52 @@ namespace xtd::containers {
         constexpr ContiguousIteratorBase& operator=(ContiguousIteratorBase&&) noexcept = default;
 
         constexpr ContiguousIteratorBase(PointerType data) : _data(data) {};
-        operator PointerType() { return _data; }
-        operator const PointerType() const { return _data; }
+        constexpr operator PointerType() { return _data; }
+        constexpr operator ConstPointerType() const { return _data; }
 
-        PointerType data() { return _data; }
-        const PointerType data() const { return _data; }
+        constexpr PointerType data() { return _data; }
+        constexpr ConstPointerType data() const { return _data; }
 
-        ValueType& operator*() { return *_data; }
-        const ValueType& operator*() const { return *_data; }
+        constexpr ValueType& operator*() { return *_data; }
+        constexpr const ValueType& operator*() const { return *_data; }
 
-        PointerType operator->() { return _data; }
-        const PointerType operator->() const { return _data; }
+        constexpr PointerType operator->() { return _data; }
+        constexpr ConstPointerType operator->() const { return _data; }
 
-        ValueType& operator[](SizeType i) { return _data[i]; }
-        const ValueType& operator[](SizeType i) const { return _data[i]; }
+        constexpr ValueType& operator[](SizeType i) { return _data[i]; }
+        constexpr const ValueType& operator[](SizeType i) const { return _data[i]; }
 
-        ContiguousIteratorBase& operator++() { ++_data; return *this; }
-        ContiguousIteratorBase operator++(int) {
+        constexpr ContiguousIteratorBase& operator++() { ++_data; return *this; }
+        constexpr ContiguousIteratorBase operator++(int) {
             ContiguousIteratorBase copy = _data;
             ++_data; 
             return copy; 
         }
 
-        ContiguousIteratorBase& operator--() { --_data; return *this; }
-        ContiguousIteratorBase operator--(int) {
+        constexpr ContiguousIteratorBase& operator--() { --_data; return *this; }
+        constexpr ContiguousIteratorBase operator--(int) {
             ContiguousIteratorBase copy = _data;
             --_data; 
             return copy; 
         }
 
-        ContiguousIteratorBase operator+(SizeType val) const { return _data + val; }
-        ContiguousIteratorBase operator-(SizeType val) const { return _data - val; }
+        constexpr ContiguousIteratorBase operator+(SizeType val) const { return _data + val; }
+        constexpr ContiguousIteratorBase operator-(SizeType val) const { return _data - val; }
 
-        ContiguousIteratorBase operator+(const ContiguousIteratorBase& other) const { return _data + other.data(); }
-        ContiguousIteratorBase operator-(const ContiguousIteratorBase& other) const { return _data - other.data(); }
+        constexpr ContiguousIteratorBase operator+(const ContiguousIteratorBase& other) const { return _data + other.data(); }
+        constexpr ContiguousIteratorBase operator-(const ContiguousIteratorBase& other) const { return _data - other.data(); }
 
-        ContiguousIteratorBase& operator+=(SizeType val) const { _data += val; return *this; }
-        ContiguousIteratorBase& operator-=(SizeType val) const { _data -= val; return *this; }
+        constexpr ContiguousIteratorBase& operator+=(SizeType val) const { _data += val; return *this; }
+        constexpr ContiguousIteratorBase& operator-=(SizeType val) const { _data -= val; return *this; }
 
-        bool operator==(const ContiguousIteratorBase& other) { return _data == other.data(); }
-        bool operator!=(const ContiguousIteratorBase& other) { return _data != other.data(); }
+        constexpr bool operator==(const ContiguousIteratorBase& other) { return _data == other.data(); }
+        constexpr bool operator!=(const ContiguousIteratorBase& other) { return _data != other.data(); }
 
-        bool operator<(const ContiguousIteratorBase& other) { return _data < other.data(); }
-        bool operator>(const ContiguousIteratorBase& other) { return _data > other.data(); }
+        constexpr bool operator<(const ContiguousIteratorBase& other) { return _data < other.data(); }
+        constexpr bool operator>(const ContiguousIteratorBase& other) { return _data > other.data(); }
 
-        bool operator<=(const ContiguousIteratorBase& other) { return _data <= other.data(); }
-        bool operator>=(const ContiguousIteratorBase& other) { return _data >= other.data(); }
+        constexpr bool operator<=(const ContiguousIteratorBase& other) { return _data <= other.data(); }
+        constexpr bool operator>=(const ContiguousIteratorBase& other) { return _data >= other.data(); }
     };
 
     static_assert(ContiguousIteratorType<ContiguousIteratorBase<int>>, "ContiguousIteratorBase must satisfy ContiguousContainerType");

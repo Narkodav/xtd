@@ -1,6 +1,9 @@
 #pragma once
+#include "Traits.h"
+#include "xtd/allocators/NewAllocators.h"
 #include "xtd/containers/hashtables/RobinHoodTable.h"
 #include "xtd/containers/hashtables/SwissTable.h"
+#include "xtd/hash/Hash.h"
 
 namespace xtd::containers {
     template<typename HashTable>
@@ -10,11 +13,11 @@ namespace xtd::containers {
         using SizeType = typename HashTable::SizeType;
         using PointerType = typename HashTable::PointerType;
 		using BucketType = typename HashTable::BucketType;
+        using TableType = HashTable;
         
         using HasherType = typename HashTable::HasherType;
 		using ComparatorType = typename HashTable::ComparatorType;
 		using AllocatorType = typename HashTable::AllocatorType;
-		using GrowthType = typename HashTable::GrowthType;
 
         using IteratorType = typename HashTable::IteratorType;
         using ConstIteratorType = typename HashTable::ConstIteratorType;
@@ -42,13 +45,19 @@ namespace xtd::containers {
         template<typename... Args>
         IteratorType insert(SizeType hash, Args&&... args) { return IteratorType(_impl.insert(hash, std::forward<Args>(args)...), _impl); }
 
-        IteratorType erase(IteratorType& it) { return IteratorType(_impl.erase(it.bucket()), _impl); }
+        template<typename... Args>
+        IteratorType insertUnchecked(Args&&... args) { return IteratorType(_impl.insertUnchecked(std::forward<Args>(args)...), _impl); }
 
-        template<typename U>
-        IteratorType erase(const U& key) { return IteratorType(_impl.erase(key), _impl); }
+        template<typename... Args>
+        IteratorType insertUnchecked(SizeType hash, Args&&... args) { return IteratorType(_impl.insertUnchecked(hash, std::forward<Args>(args)...), _impl); }
 
-        template<typename U>
-        IteratorType erase(SizeType hash, const U& key) { return IteratorType(_impl.erase(hash, key), _impl); }
+        IteratorType erase(ConstIteratorType it) { return IteratorType(_impl.erase(it.bucket()), _impl); }
+
+        template<typename... Args>
+        ValueType& operator[](Args&&... args) {
+            ValueType val(std::forward<Args>(args)...);
+            return *_impl.insert(val);
+        }
 
 		void clear() { _impl.clear(); }
 
@@ -68,8 +77,32 @@ namespace xtd::containers {
 		constexpr float loadFactor() const { return _impl.loadFactor(); }
     };
 
-    template<typename T, typename Policy>
-    using UnorderedSet = UnorderedSetImpl<RobinHoodTable<T, Policy>>;
-    template<typename T, typename Policy>
-    using FlatUnorderedSet = UnorderedSetImpl<SwissTable<T, Policy>>;
+    // template<typename Key, typename Val, typename Policy>
+    // struct RobinHoodMapPolicyWrapper {
+	// 	using HasherType = PairHasherWrapper<Key, Val, typename Policy::HasherType>;
+	// 	using ComparatorType = PairComparatorWrapper<Key, Val, typename Policy::ComparatorType>;
+    //     using AllocatorType = typename Policy::AllocatorType;
+    //     using GrowthType = typename Policy::GrowthType;
+    // };
+
+    // template<typename Key, typename Val, typename Policy>
+    // struct SwissMapPolicyWrapper {
+	// 	using HasherType = PairHasherWrapper<Key, Val, typename Policy::HasherType>;
+	// 	using ComparatorType = PairComparatorWrapper<Key, Val, typename Policy::ComparatorType>;
+    //     using AllocatorType = typename Policy::AllocatorType;
+    // };
+
+
+    template<typename T>
+    using DefaultRobinHoodPolicy = RobinHoodPolicy<xtd::hash::Hash<T>, DefaultComparator<T>, xtd::allocators::AllocatorNew, GrowthPowerOfTwo>;
+
+    template<typename T>
+    using DefaultSwissTablePolicy = SwissTablePolicy<xtd::hash::Hash<T>, DefaultComparator<T>, xtd::allocators::AllocatorNew>;
+
+    template<typename T, typename Policy = DefaultSwissTablePolicy<T>>
+    using SwissUnorderedSet = UnorderedSetImpl<SwissTable<T, Policy>>;
+    template<typename T, typename Policy = DefaultRobinHoodPolicy<T>>
+    using RobinHoodUnorderedSet = UnorderedSetImpl<RobinHoodTable<T, Policy>>;
+    template<typename T, typename Policy = DefaultSwissTablePolicy<T>>
+    using UnorderedSet = SwissUnorderedSet<T, Policy>;
 }

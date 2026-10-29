@@ -3,7 +3,7 @@
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
 #include "xtd/debug/Checks.h"
-#include "xtd/containers/Iterators.h"
+#include "xtd/containers/PointerIterators.h"
 #include "xtd/containers/Span.h"
 
 #include "xtd/memory/Traits.h"

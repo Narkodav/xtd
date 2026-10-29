@@ -11,21 +11,31 @@ xtd_headers = files(
     'include/xtd/containers/Array.h',
     'include/xtd/containers/Vector.h',
     'include/xtd/containers/Span.h',
-    'include/xtd/containers/Iterators.h',
+    'include/xtd/containers/PointerIterators.h',
     'include/xtd/containers/ByteArray.h',
     'include/xtd/containers/UnorderedSet.h',
     'include/xtd/containers/UnorderedMap.h',
+    'include/xtd/containers/Pair.h',
+    'include/xtd/containers/Tuple.h',
 
     # containers/hashtables
-    'include/xtd/containers/RobinHoodTable.h',
-    'include/xtd/containers/SwissTable.h',
+    'include/xtd/containers/hashtables/RobinHoodTable.h',
+    'include/xtd/containers/hashtables/SwissTable.h',
+
+    # hash
+    'include/xtd/hash/Hash.h',
+
+    # simd
+    'include/xtd/simd/Functions.h',
+    'include/xtd/simd/Support.h',
 
     # memory
     'include/xtd/memory/Traits.h',
-    'include/xtd/memory/UniquePtr.h',
-    'include/xtd/memory/SharedPtr.h',
-    'include/xtd/memory/WeakPtr.h',
-    'include/xtd/memory/StrongPtr.h',
+    # 'include/xtd/memory/UniquePtr.h',
+    # 'include/xtd/memory/SharedPtr.h',
+    # 'include/xtd/memory/WeakPtr.h',
+    # 'include/xtd/memory/StrongPtr.h',
+    'include/xtd/memory/Lifetime.h',
 
     # allocators
     'include/xtd/allocators/NewAllocators.h',
@@ -140,6 +150,10 @@ xtd_test_sources = files(
     # 'tests/xtd/containers/Vector.cpp',
     # 'tests/xtd/containers/Span.cpp',
     # 'tests/xtd/containers/Iterators.cpp',
+    'tests/xtd/containers/SwissUnorderedSet.cpp',
+    'tests/xtd/containers/SwissUnorderedMap.cpp',
+    'tests/xtd/containers/RobinHoodUnorderedSet.cpp',
+    'tests/xtd/containers/RobinHoodUnorderedMap.cpp',
 
     # memory
     # 'tests/xtd/memory/Traits.cpp',

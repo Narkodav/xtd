@@ -1,6 +1,7 @@
 #pragma once
 #include <concepts>
 #include <stdint.h>
+#include <type_traits>
 #include <utility>
 
 namespace xtd::containers {
@@ -112,4 +113,39 @@ namespace xtd::containers {
     concept GrowthStrategyT = requires(G g, size_t cap) {
         { g.grow(cap) } -> std::convertible_to<size_t>;
     };
+
+    template<typename T>
+    struct DefaultComparator { bool operator()(const T& l, const T& r) const { return l == r; } };
+
+    struct GrowthPowerOfTwo {
+        inline size_t grow(size_t cap) const noexcept {
+            // Prevent stalling at cap 0
+            return (cap + 1) * 2;
+        }
+    };
+
+    struct GrowthGoldenRatio {
+        inline size_t grow(size_t cap) const noexcept {
+            // Prevent stalling at cap 0
+            return (cap + 1) + (cap + 1) / 2;
+        }
+    };
+
+    template<typename P>
+    static P policyTypeCopyConstruction(const P& other) {
+        if constexpr (requires (const P& other) {
+            { P::onCopyConstruction(other) } -> std::convertible_to<P>;
+        }) {
+            return P::onCopyConstruction(other);
+        }
+        else if constexpr (std::is_copy_constructible_v<P>) {
+            return other;
+        }
+        else if constexpr (std::is_default_constructible_v<P>) {
+            return P();
+        }
+        else {
+            static_assert(false, "Type is not copy constructible and doesn't implement onCopyConstruction method and is not default constructible");
+        }
+    }
 }

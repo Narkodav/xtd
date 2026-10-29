@@ -1,6 +1,9 @@
 #pragma once
 #include "xtd/containers/hashtables/RobinHoodTable.h"
 #include "xtd/containers/hashtables/SwissTable.h"
+#include "xtd/containers/Pair.h"
+
+#include "xtd/containers/UnorderedSet.h"
 
 namespace xtd::containers {
     template<typename HashTable>
@@ -10,16 +13,16 @@ namespace xtd::containers {
         using SizeType = typename HashTable::SizeType;
         using PointerType = typename HashTable::PointerType;
 		using BucketType = typename HashTable::BucketType;
+        using KeyType = typename ValueType::LeftType;
         
         using HasherType = typename HashTable::HasherType;
 		using ComparatorType = typename HashTable::ComparatorType;
 		using AllocatorType = typename HashTable::AllocatorType;
-		using GrowthType = typename HashTable::GrowthType;
 
         using IteratorType = typename HashTable::IteratorType;
         using ConstIteratorType = typename HashTable::ConstIteratorType;
 
-        using Self = UnorderedMapImpl<HashTable>;
+        using Self = UnorderedSetImpl<HashTable>;
     private:
         HashTable _impl;
 
@@ -42,13 +45,19 @@ namespace xtd::containers {
         template<typename... Args>
         IteratorType insert(SizeType hash, Args&&... args) { return IteratorType(_impl.insert(hash, std::forward<Args>(args)...), _impl); }
 
-        IteratorType erase(IteratorType& it) { return IteratorType(_impl.erase(it.bucket()), _impl); }
+        template<typename... Args>
+        IteratorType insertUnchecked(Args&&... args) { return IteratorType(_impl.insertUnchecked(std::forward<Args>(args)...), _impl); }
 
-        template<typename U>
-        IteratorType erase(const U& key) { return IteratorType(_impl.erase(key), _impl); }
+        template<typename... Args>
+        IteratorType insertUnchecked(SizeType hash, Args&&... args) { return IteratorType(_impl.insertUnchecked(hash, std::forward<Args>(args)...), _impl); }
 
-        template<typename U>
-        IteratorType erase(SizeType hash, const U& key) { return IteratorType(_impl.erase(hash, key), _impl); }
+        IteratorType erase(ConstIteratorType it) { return IteratorType(_impl.erase(it.bucket()), _impl); }
+
+        template<typename... Args>
+        decltype(auto) operator[](Args&&... args) {
+            KeyType key(std::forward<Args>(args)...);
+            return _impl.insert(key)->second;
+        }
 
 		void clear() { _impl.clear(); }
 
@@ -71,19 +80,29 @@ namespace xtd::containers {
     template<typename Key, typename Val, typename Hasher>
     struct PairHasherWrapper {
         XTD_NO_UNIQUE_ADDRESS Hasher _hasher;
-        size_t operator()(const std::pair<Key, Val>& p) const { return _hasher(p.first); }
+        size_t operator()(const xtd::containers::Pair<Key, Val>& p) const { return _hasher(p.first); }
+        size_t operator()(const Key& k) const { return _hasher(k); }
     };
 
     template<typename Key, typename Val, typename Comparator>
     struct PairComparatorWrapper {
         XTD_NO_UNIQUE_ADDRESS Comparator _comparator;
-        size_t operator()(const std::pair<Key, Val>& l, const std::pair<Key, Val>& r) const { 
+        size_t operator()(const xtd::containers::Pair<Key, Val>& l, const xtd::containers::Pair<Key, Val>& r) const { 
             return _comparator(l.first, r.first); 
+        }
+        size_t operator()(const Key& l, const xtd::containers::Pair<Key, Val>& r) const { 
+            return _comparator(l, r.first); 
+        }
+        size_t operator()(const xtd::containers::Pair<Key, Val>& l, const Key& r) const { 
+            return _comparator(l.first, r); 
+        }
+        size_t operator()(const Key& l, const Key& r) const { 
+            return _comparator(l, r); 
         }
     };
 
     template<typename Key, typename Val, typename Policy>
-    struct MapPolicyWrapper {
+    struct RobinHoodMapPolicyWrapper {
 		using HasherType = PairHasherWrapper<Key, Val, typename Policy::HasherType>;
 		using ComparatorType = PairComparatorWrapper<Key, Val, typename Policy::ComparatorType>;
         using AllocatorType = typename Policy::AllocatorType;
@@ -91,15 +110,16 @@ namespace xtd::containers {
     };
 
     template<typename Key, typename Val, typename Policy>
-    struct FlatPolicyWrapper {
+    struct SwissMapPolicyWrapper {
 		using HasherType = PairHasherWrapper<Key, Val, typename Policy::HasherType>;
 		using ComparatorType = PairComparatorWrapper<Key, Val, typename Policy::ComparatorType>;
         using AllocatorType = typename Policy::AllocatorType;
     };
 
-    template<typename Key, typename Val, typename Policy>
-    using UnorderedMap = UnorderedMapImpl<RobinHoodTable<std::pair<Key, Val>, MapPolicyWrapper<Key, Val, Policy>>>;
-
-    template<typename Key, typename Val, typename Policy>
-    using FlatUnorderedMap = UnorderedMapImpl<RobinHoodTable<std::pair<Key, Val>, FlatPolicyWrapper<Key, Val, Policy>>>;
+    template<typename Key, typename Val, typename Policy = DefaultSwissTablePolicy<Key>>
+    using SwissUnorderedMap = UnorderedMapImpl<SwissTable<xtd::containers::Pair<Key, Val>, SwissMapPolicyWrapper<Key, Val, Policy>>>;
+    template<typename Key, typename Val, typename Policy = DefaultRobinHoodPolicy<Key>>
+    using RobinHoodUnorderedMap = UnorderedMapImpl<RobinHoodTable<xtd::containers::Pair<Key, Val>, RobinHoodMapPolicyWrapper<Key, Val, Policy>>>;
+    template<typename Key, typename Val, typename Policy = DefaultSwissTablePolicy<Key>>
+    using UnorderedMap = SwissUnorderedMap<Key, Val, Policy>;
 }

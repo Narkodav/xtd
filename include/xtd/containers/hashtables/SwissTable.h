@@ -1,6 +1,6 @@
 #pragma once
 #include "xtd/containers/Traits.h"
-#include "xtd/containers/Slot.h"
+#include "xtd/containers/Array.h"
 #include "xtd/Macros.h"
 #include "xtd/debug/Checks.h"
 #include "xtd/memory/Lifetime.h"
@@ -10,15 +10,18 @@
 
 #include <limits>
 #include <bit>
+#include <iostream>
 
 namespace xtd::containers {
 
-    template<typename T>
+    template<typename T, typename Table>
 	class SwissTableIteratorBase {
 	public:
-		using TableType = T;
-		using ValueType = typename TableType::ValueType;
+		using TableType = Table;
+		using ValueType = T;
+		using ConstValueType = const T;
 		using PointerType = ValueType*;
+		using ConstPointerType = const ValueType*;
 
 		static constexpr std::byte _empty = static_cast<std::byte>(std::numeric_limits<uint8_t>::max()); 				// 0b11111111
 		static constexpr std::byte _tombstone = static_cast<std::byte>(std::numeric_limits<uint8_t>::max() - 1); 		// 0b11111110
@@ -35,28 +38,30 @@ namespace xtd::containers {
 			while(*_slot > _sentinel) { ++_bucket; ++_slot; }
 		}
 
-		template <typename U>
-		requires std::convertible_to<const U *, ValueType *>
-		constexpr SwissTableIteratorBase(U *bucket, TableType& table) noexcept 
+		template <typename U, typename Ta>
+		requires std::convertible_to<const U *, ValueType *> && std::convertible_to<const Ta *, TableType *>
+		constexpr SwissTableIteratorBase(U *bucket, Ta& table) noexcept 
 			: _bucket(bucket), _slot(reinterpret_cast<std::byte*>(table.beginSlots()) + (_bucket - table.begin())) {
 			while(*_slot > _sentinel) { ++_bucket; ++_slot; }
 		};
 
-		template <typename U>
-		requires std::convertible_to<const U *, ValueType *>
-		constexpr SwissTableIteratorBase(SwissTableIteratorBase<U> it) noexcept : _bucket(it.bucket()), _slot(it.slot()) {
-			while(*_slot > _sentinel) { ++_bucket; ++_slot; }
-		};
+		template <typename U, typename Ta>
+		requires std::convertible_to<const U *, ValueType *> && std::convertible_to<const Ta *, TableType *>
+		constexpr SwissTableIteratorBase(SwissTableIteratorBase<U, Ta> it) noexcept : _bucket(it.bucket()), _slot(it.slot()) {};
 
-		template <typename U>
-		requires std::convertible_to<const U *, ValueType *>
-		constexpr SwissTableIteratorBase operator=(SwissTableIteratorBase<U> it) noexcept {
+		template <typename U, typename Ta>
+		requires std::convertible_to<const U *, ValueType *> && std::convertible_to<const Ta *, TableType *>
+		constexpr SwissTableIteratorBase operator=(SwissTableIteratorBase<U, Ta> it) noexcept {
+			if(this == &it) return *this;
 			_bucket = it.bucket();
 			_slot = it.slot();
+			return *this;
 		};
 
-		constexpr ValueType &operator*() const noexcept { return value(); }
-		constexpr ValueType *operator->() const noexcept { return data(); }
+		constexpr ConstValueType &operator*() const noexcept { return value(); }
+		constexpr ConstValueType *operator->() const noexcept { return data(); }
+		constexpr ValueType &operator*() noexcept { return value(); }
+		constexpr ValueType *operator->() noexcept { return data(); }
 		constexpr SwissTableIteratorBase &operator++() noexcept {
 			++_bucket;
 			++_slot;
@@ -77,12 +82,12 @@ namespace xtd::containers {
 		constexpr bool operator<=(const SwissTableIteratorBase &other) const noexcept { return _bucket <= other._bucket; }
 		constexpr bool operator>(const SwissTableIteratorBase &other) const noexcept { return _bucket > other._bucket; }
 		constexpr bool operator>=(const SwissTableIteratorBase &other) const noexcept { return _bucket >= other._bucket; }
-		constexpr ValueType* data() noexcept { return _bucket->data(); }
-		constexpr const ValueType* data() const noexcept { return _bucket->data(); };
-		constexpr ValueType* value() noexcept { return _bucket->value(); }
-		constexpr const ValueType* value() const noexcept { return _bucket->value(); };
-		constexpr ValueType* bucket() noexcept { return _bucket; }
-		constexpr const ValueType* bucket() const noexcept { return _bucket; };
+		constexpr PointerType data() noexcept { return _bucket; }
+		constexpr ConstPointerType data() const noexcept { return _bucket; };
+		constexpr ValueType& value() noexcept { return *_bucket; }
+		constexpr ConstValueType& value() const noexcept { return *_bucket; };
+		constexpr PointerType bucket() noexcept { return _bucket; }
+		constexpr ConstPointerType bucket() const noexcept { return _bucket; };
 		constexpr std::byte* slot() noexcept { return _slot; }
 		constexpr const std::byte* slot() const noexcept { return _slot; };
 	};
@@ -99,29 +104,29 @@ namespace xtd::containers {
 		static_assert(_loadThreshold > 0 && _loadThreshold <= 1.0f, "_loadThreshold must be between 0 and 1 and cannot be exactly 0");
 		static constexpr size_t _groupSize = sizeof(xtd::simd::I8x16);
         static constexpr size_t _initialCapacity = _groupSize;
+		static constexpr size_t _initialGroupCapacity =_initialCapacity / _groupSize;
 
-		static constexpr std::byte _empty = static_cast<std::byte>(std::numeric_limits<uint8_t>::max()); 				// 0b11111111
-		static constexpr std::byte _tombstone = static_cast<std::byte>(std::numeric_limits<uint8_t>::max() - 1); 		// 0b11111110
+		static constexpr std::byte _empty = static_cast<std::byte>(std::numeric_limits<uint8_t>::max()); 			// 0b11111111
+		static constexpr std::byte _tombstone = static_cast<std::byte>(std::numeric_limits<uint8_t>::max() - 1); 	// 0b11111110
 		static constexpr std::byte _sentinel = static_cast<std::byte>(std::numeric_limits<uint8_t>::max() - 2); 	// 0b11111101
-
-		static constexpr xtd::simd::I8x16 _emptyMask = xtd::simd::I8x16(static_cast<int8_t>(_empty));
-		static constexpr xtd::simd::I8x16 _tombstoneMask = xtd::simd::I8x16(static_cast<int8_t>(_tombstone));
-		static constexpr xtd::simd::I8x16 _emptyThresholdMask = xtd::simd::I8x16(static_cast<int8_t>(_sentinel));
 
 	public:
         using ValueType = T;
+		using ConstValueType = const T;
         using SizeType = size_t;
         using PointerType = ValueType*;
+		using ConstPointerType = const ValueType*;
 		using BucketType = ValueType;
         
         using HasherType = typename Policy::HasherType;
 		using ComparatorType = typename Policy::ComparatorType;
 		using AllocatorType = typename Policy::AllocatorType;
 
-		using IteratorType = SwissTableIteratorBase<BucketType>;
-		using ConstIteratorType = SwissTableIteratorBase<const BucketType>;
-
         using Self = SwissTable<ValueType, Policy, _loadThreshold>;
+		using ConstSelf = const SwissTable<ValueType, Policy, _loadThreshold>;
+
+		using IteratorType = SwissTableIteratorBase<ValueType, Self>;
+		using ConstIteratorType = SwissTableIteratorBase<ConstValueType, ConstSelf>;
 
         struct Policy {
             XTD_NO_UNIQUE_ADDRESS HasherType hasher;
@@ -130,6 +135,7 @@ namespace xtd::containers {
         };
 
 	private:
+		XTD_NO_UNIQUE_ADDRESS Policy _policy;
 		PointerType _begin;
 		PointerType _end;
         xtd::simd::I8x16* _slotsBegin;
@@ -137,17 +143,16 @@ namespace xtd::containers {
 
 		SizeType _size;
 		SizeType _tombstoneCount;
-		XTD_NO_UNIQUE_ADDRESS Policy _policy;
 
 	public:
-		SwissTable() requires std::is_default_constructible_v<Policy> : _begin(allocate(_initialCapacity)), _end(_begin + _initialCapacity), 
-			_slotsBegin(allocateSlots(_initialCapacity / _groupSize)),  _slotsEnd(_slotsBegin + _initialCapacity / _groupSize),
-			_size(0), _tombstoneCount(0), _policy() {}
+		SwissTable() requires std::is_default_constructible_v<Policy> : _policy(), _begin(allocate(_initialCapacity)), _end(_begin + _initialCapacity), 
+			_slotsBegin(allocateSlots(_initialGroupCapacity)),  _slotsEnd(_slotsBegin + _initialGroupCapacity),
+			_size(0), _tombstoneCount(0) {}
 
 		SwissTable(Policy&& policy) requires std::is_default_constructible_v<Policy> 
-			: _begin(allocate(_initialCapacity)), _end(_begin + _initialCapacity), 
-			_slotsBegin(allocateSlots(_initialCapacity / _groupSize)),  _slotsEnd(_slotsBegin + _initialCapacity / _groupSize),
-			_size(0), _tombstoneCount(0), _policy(std::move(policy)) {}
+			: _policy(std::move(policy)), _begin(allocate(_initialCapacity)), _end(_begin + _initialCapacity), 
+			_slotsBegin(allocateSlots(_initialGroupCapacity)),  _slotsEnd(_slotsBegin +_initialGroupCapacity),
+			_size(0), _tombstoneCount(0) {}
 
 		~SwissTable() {
 			clear();
@@ -156,9 +161,12 @@ namespace xtd::containers {
 		}
 
 		SwissTable(const SwissTable& other) requires std::is_default_constructible_v<Policy> 
-			: _begin(allocate(other.capacity())), _end(_begin + other.capacity()),
+			: _policy({policyTypeCopyConstruction<HasherType>(other._policy.hasher), 
+				policyTypeCopyConstruction<ComparatorType>(other._policy.alloc), 
+				policyTypeCopyConstruction<AllocatorType>(other._policy.comparator)}), 
+			_begin(allocate(other.capacity())), _end(_begin + other.capacity()),
 			_slotsBegin(allocateSlots(other.capacity() / _groupSize)),  _slotsEnd(_slotsBegin + other.capacity() / _groupSize),
-			_size(other.size()), _tombstoneCount(other._tombstoneCount), _policy(other._policy) {
+			_size(other.size()), _tombstoneCount(other._tombstoneCount) {
 			copyOther(other);
 		}
 
@@ -182,9 +190,9 @@ namespace xtd::containers {
 		SwissTable(SwissTable&& other) requires std::is_default_constructible_v<Policy>  {
 			_policy = std::exchange(other._policy, Policy());
 			_begin = std::exchange(other._begin, other.allocate(_initialCapacity));
-			_end = std::exchange(other._end, other._begin);
+			_end = std::exchange(other._end, other._begin + _initialCapacity);
 			_slotsBegin = std::exchange(other._slotsBegin, other.allocateSlots(_initialCapacity / _groupSize));
-			_slotsEnd = std::exchange(other._slotsEnd, other._slotsBegin + _initialCapacity / _groupSize);
+			_slotsEnd = std::exchange(other._slotsEnd, other._slotsBegin +_initialGroupCapacity);
 			_tombstoneCount = std::exchange(other._tombstoneCount, 0);
 			_size = std::exchange(other._size, 0);
 		}
@@ -193,12 +201,13 @@ namespace xtd::containers {
 			if(this == &other) return *this;
 			clear();
 			deallocate(_begin, _end);
+			deallocateSlots(_slotsBegin, _slotsEnd);
 
 			_policy = std::exchange(other._policy, Policy());
 			_begin = std::exchange(other._begin, other.allocate(_initialCapacity));
-			_end = std::exchange(other._end, other._begin);
+			_end = std::exchange(other._end, other._begin+ _initialCapacity);
 			_slotsBegin = std::exchange(other._slotsBegin, other.allocateSlots(_initialCapacity / _groupSize));
-			_slotsEnd = std::exchange(other._slotsEnd, other._slotsBegin + _initialCapacity / _groupSize);
+			_slotsEnd = std::exchange(other._slotsEnd, other._slotsBegin +_initialGroupCapacity);
 			_tombstoneCount = std::exchange(other._tombstoneCount, 0);
 			_size = std::exchange(other._size, 0);
 
@@ -208,51 +217,58 @@ namespace xtd::containers {
 		template<typename... Args>
 		PointerType insert(Args&&... args) {
 			ValueType value(std::forward<Args>(args)...);
-			return insertImpl(value, _policy.hasher(value));
+			return findAndInsertImpl(value, _policy.hasher(value));
 		}
 
 		template<typename... Args>
 		PointerType insert(SizeType hash, Args&&... args) {
 			ValueType value(std::forward<Args>(args)...);
 			XTD_DEBUG_VERIFY(hash == _policy.hasher(value), "Method was given an incorrect hash hint");
+			return findAndInsertImpl(value, hash);
+		}
+
+		// These do not check duplicates, inserting duplicates is UB with these
+		template<typename... Args>
+		PointerType insertUnchecked(Args&&... args) {
+			ValueType value(std::forward<Args>(args)...);
+			XTD_DEBUG_VERIFY(find(value) == end(), "Value already exists in the table");
+			return insertImpl(value, _policy.hasher(value));
+		}
+
+		template<typename... Args>
+		PointerType insertUnchecked(SizeType hash, Args&&... args) {
+			ValueType value(std::forward<Args>(args)...);
+			XTD_DEBUG_VERIFY(hash == _policy.hasher(value), "Method was given an incorrect hash hint");
+			XTD_DEBUG_VERIFY(find(hash, value) == end(), "Value already exists in the table");
 			return insertImpl(value, hash);
 		}
 
-		template<typename U>
-		constexpr PointerType find(const U& value) {
-			return const_cast<PointerType>(std::as_const(*this).find(value));
-		}
-
-		template<typename U>
-		constexpr PointerType find(SizeType hash, const U& value) {
-			return const_cast<PointerType>(std::as_const(*this).find(value, hash));
+		template<typename Key>
+		constexpr PointerType find(const Key& key) {
+			return const_cast<PointerType>(std::as_const(*this).find(key));
 		}
 
 		template<typename Key>
-		constexpr const PointerType find(const Key& key) const { return findImpl(key, _policy.hasher(key)); }
+		constexpr PointerType find(SizeType hash, const Key& key) {
+			return const_cast<PointerType>(std::as_const(*this).find(key, hash));
+		}
+
 		template<typename Key>
-		constexpr const PointerType find(const Key& key, SizeType hash) const  { 
+		constexpr ConstPointerType find(const Key& key) const { return findImpl(key, _policy.hasher(key)); }
+		template<typename Key>
+		constexpr ConstPointerType find(const Key& key, SizeType hash) const  { 
 			XTD_DEBUG_VERIFY(hash == _policy.hasher(key), "Method was given an incorrect hash hint");
 			return findImpl(key, hash); 
 		}
 		
-
-		constexpr PointerType erase(PointerType it) { return eraseImpl(it); }
-		
-		template<typename Key>
-		constexpr PointerType erase(const Key& key) { return eraseImpl(key, _policy.hasher(key)); }
-
-		template<typename Key>
-		constexpr PointerType erase(SizeType hash, const Key& key) { 
-			XTD_DEBUG_VERIFY(hash == _policy.hasher(key), "Method was given an incorrect hash hint");
-			return eraseImpl(key, hash); 
-		}
+		constexpr PointerType erase(ConstPointerType it) { return eraseImpl(it); }
 
 		void clear() {
 			auto group = _slotsBegin;
 			auto it = _begin;
+			xtd::simd::I8x16 emptyThresholdMask(_empty);
 			for(; group < _slotsEnd; it += 16, ++group) {
-				uint32_t occupied = ~static_cast<uint16_t>(xtd::simd::movemask(xtd::simd::cmpgt(group, _emptyThresholdMask)));
+				uint32_t occupied = xtd::simd::movemask(xtd::simd::cmpgt(*group, emptyThresholdMask));
 				while(occupied) {
 					int i = std::countr_zero(occupied);
 					auto ins = it + i;
@@ -260,7 +276,7 @@ namespace xtd::containers {
 					occupied &= occupied - 1u; //Clears lowest 1 bit
 				}
 			}
-			std::memset(_slotsBegin, std::numeric_limits<uint64_t>::max(), capacity() * sizeof(xtd::simd::I8x16));
+			std::memset(_slotsBegin, static_cast<uint8_t>(_empty), capacity());
 			_tombstoneCount = 0;
 			_size = 0;
 		}
@@ -277,10 +293,10 @@ namespace xtd::containers {
 
         constexpr PointerType begin() { return _begin; }
         constexpr PointerType end() { return _end; }
-        constexpr const PointerType begin() const { return _begin; }
-        constexpr const PointerType end() const { return _end; }
-        constexpr const PointerType cbegin() const { return _begin; }
-        constexpr const PointerType cend() const { return _end; }
+        constexpr ConstPointerType begin() const { return _begin; }
+        constexpr ConstPointerType end() const { return _end; }
+        constexpr ConstPointerType cbegin() const { return _begin; }
+        constexpr ConstPointerType cend() const { return _end; }
 
 		constexpr auto beginSlots() { return _slotsBegin; }
         constexpr auto endSlots() { return _slotsEnd; }
@@ -301,8 +317,9 @@ namespace xtd::containers {
 			auto group = _slotsBegin;
 			auto it = _begin;
 
+			xtd::simd::I8x16 emptyThresholdMask(_empty);
 			for(; group < _slotsEnd; it += 16, ++group) {
-				uint32_t occupied = ~static_cast<uint16_t>(xtd::simd::movemask(xtd::simd::cmpgt(group, _emptyThresholdMask)));
+				uint32_t occupied = xtd::simd::movemask(xtd::simd::cmpgt(*group, emptyThresholdMask));
 
 				while(occupied) {
 					int i = std::countr_zero(occupied);
@@ -310,10 +327,10 @@ namespace xtd::containers {
 					auto hash = _policy.hasher(*ins);
 					auto H1 = getH1(hash);
 					auto H2 = getH2(hash);
-					auto offset = (H1 & (capacity() - 1)) / _groupSize;
+					auto offset = (H1 & (newCap - 1)) / _groupSize;
 					auto ideal = newSlots + offset;
 					auto newIt = newBegin + offset * 16;
-					insertLoop<false>(*ins, ideal, newIt, newSlotsEnd, ideal);
+					insertLoop<false, false, false>(*ins, H2, ideal, newIt, newSlotsEnd, newSlots, newBegin, ideal, newSlotsEnd);
 					xtd::memory::destroyAt(ins);
 					occupied &= occupied - 1u; //Clears lowest 1 bit
 				}
@@ -329,20 +346,21 @@ namespace xtd::containers {
 		}
 
 		template<typename Key>
-		inline PointerType findImpl(const Key& key, SizeType hash) {
+		inline ConstPointerType findImpl(const Key& key, SizeType hash) const {
 			auto H1 = getH1(hash);
 			auto H2 = getH2(hash);
 			auto offset = (H1 & (capacity() - 1)) / _groupSize;
 			auto ideal = _slotsBegin + offset;
 			auto it = _begin + offset * 16;
-			return findLoop<false, Key>(key, H2, ideal, it, _slotsEnd, ideal);
+			xtd::simd::I8x16 h2Mask(H2);
+			return findLoop<false, Key>(key, h2Mask, ideal, it, _slotsEnd, ideal);
 		}
 
 		template<bool wrappedAround, typename Key>
-		inline PointerType findLoop(const Key& key, xtd::simd::I8x16 H2Mask, xtd::simd::I8x16* group, PointerType it, xtd::simd::I8x16* end, xtd::simd::I8x16* ideal) {
+		inline ConstPointerType findLoop(const Key& key, xtd::simd::I8x16 H2Mask, const xtd::simd::I8x16* group, ConstPointerType it, const xtd::simd::I8x16* end, const xtd::simd::I8x16* ideal) const {
+			xtd::simd::I8x16 emptyMask(_empty);
 			for(; group < end; ++group, it += 16) {
-				uint32_t matches = xtd::simd::movemask(xtd::simd::cmpeq(group, H2Mask));
-
+				uint32_t matches = xtd::simd::movemask(xtd::simd::cmpeq(*group, H2Mask));
 				while (matches) {
 					int i = std::countr_zero(matches);
 					auto ptr = it + i;
@@ -350,7 +368,7 @@ namespace xtd::containers {
 					matches &= matches - 1u; //Clears lowest 1 bit
 				}
 
-				if (xtd::simd::movemask(xtd::simd::cmpeq(group, _emptyMask))) return _end;
+				if (xtd::simd::movemask(xtd::simd::cmpeq(*group, emptyMask))) return _end;
 			}
 			if constexpr(!wrappedAround) {
 				return findLoop<true, Key>(key, H2Mask, _slotsBegin, _begin, ideal, ideal);
@@ -368,80 +386,179 @@ namespace xtd::containers {
 			auto offset = (H1 & (capacity() - 1)) / _groupSize;
 			auto ideal = _slotsBegin + offset;
 			auto it = _begin + offset * 16;
-			++_size;
-			return insertLoop<false>(val, ideal, it, _slotsEnd, ideal);
+			return insertLoop<false>(val, H2, ideal, it, _slotsEnd, _slotsBegin, _begin, ideal, _slotsEnd);
 		}
 
-		template<bool wrappedAround>
-		inline PointerType insertLoop(ValueType& val, xtd::simd::I8x16* group, PointerType it, xtd::simd::I8x16* end, xtd::simd::I8x16* ideal) {
+		template<bool wrappedAround, bool checkTombstone = true , bool incrSize = true>
+		inline PointerType insertLoop(ValueType& val, std::byte H2, xtd::simd::I8x16* group, PointerType it, xtd::simd::I8x16* end, 
+			xtd::simd::I8x16* slotsBegin, PointerType begin, xtd::simd::I8x16* ideal, xtd::simd::I8x16* slotsEnd) {
+			xtd::simd::I8x16 zeroMask(0);
 			for(; group < end; ++group, it += 16) {
-				uint32_t unoccupied = xtd::simd::movemask(xtd::simd::cmpgt(group, _emptyThresholdMask));
+				uint32_t unoccupied = xtd::simd::movemask(xtd::simd::cmpgt(zeroMask, *group));
 				if(unoccupied) {
 					int i = std::countr_zero(unoccupied);
 					auto ins = it + i;
 					auto byte = reinterpret_cast<std::byte*>(group) + i;
-					if(*byte == _tombstone) --_tombstoneCount;
+					if constexpr(checkTombstone) {
+						if(*byte == _tombstone) --_tombstoneCount;
+					}
+					*byte = H2;
 					xtd::memory::moveOrCopyTo(ins, val);
+					if constexpr(incrSize) {
+						++_size;
+					}
 					return ins;
 				}
 			}
 			if constexpr(!wrappedAround) {
-				return findLoop<true>(val, _slotsBegin, _begin, ideal, ideal);
+				return insertLoop<true, checkTombstone, incrSize>(val, H2, slotsBegin, begin, ideal, slotsBegin, begin, ideal, slotsEnd);
 			}
 			else {
 				return _end;
 			}
 		}
 
-		template<typename Key>
-		constexpr PointerType eraseImpl(const Key& key, SizeType hash) {
-			return eraseImpl(findImpl(key, hash));
+		inline PointerType findAndInsertImpl(ValueType& val, SizeType hash) {
+			// we cannot defer these decisions because rehash invalidates return iterators
+			if(loadFactor() >= _loadThreshold) rehashImpl(capacity() * 2);
+			if(tombstoneFactor() >= _loadThreshold) rehashImpl(capacity());
+			auto H1 = getH1(hash);
+			auto H2 = getH2(hash);
+			auto offset = (H1 & (capacity() - 1)) / _groupSize;
+			auto ideal = _slotsBegin + offset;
+			auto it = _begin + offset * 16;
+			xtd::simd::I8x16 H2Mask(H2);
+			return findAndInsertLoop<false>(val, H2Mask, ideal, it, _slotsEnd, _slotsBegin, _begin, ideal, _slotsEnd);
 		}
 
-		inline PointerType eraseImpl(PointerType it) {
+		template<bool wrappedAround, bool firstUnoccupiedSet = false>
+		inline PointerType findAndInsertLoop(ValueType& val, xtd::simd::I8x16 H2Mask, xtd::simd::I8x16* group, PointerType it, 
+			xtd::simd::I8x16* end, xtd::simd::I8x16* slotsBegin, PointerType begin, xtd::simd::I8x16* ideal, xtd::simd::I8x16* slotsEnd, size_t firstUnoccupied = 0) {
+			xtd::simd::I8x16 emptyMask(_empty);
+			xtd::simd::I8x16 tombstoneMask(_tombstone);
+			for(; group < end; ++group, it += 16) {
+				uint32_t empties = xtd::simd::movemask(xtd::simd::cmpeq(emptyMask, *group));
+				uint32_t tombstones = xtd::simd::movemask(xtd::simd::cmpeq(tombstoneMask, *group));
+				uint32_t unoccupied = tombstones | empties;
+				uint32_t match = xtd::simd::movemask(xtd::simd::cmpeq(H2Mask, *group));
+				while(match) {
+					int i = std::countr_zero(match);
+					auto ins = it + i;
+					if(_policy.comparator(*ins, val)) {
+						if constexpr(std::is_move_assignable_v<decltype(*ins)>) {
+							*ins = std::move(val);
+						}
+						else if constexpr (std::is_move_constructible_v<decltype(*ins)>) {
+							xtd::memory::destroyAt(ins);
+							xtd::memory::moveTo(ins, val);
+						}
+						else if constexpr(std::is_copy_assignable_v<decltype(*ins)>) {
+							*ins = val;
+						}
+						else if constexpr(std::is_copy_constructible_v<decltype(*ins)>) {
+							xtd::memory::destroyAt(ins);
+							xtd::memory::copyTo(ins, val);
+						}
+						return ins;
+					}
+					match &= match - 1u;
+				}
+				if constexpr (!firstUnoccupiedSet) {
+					if(unoccupied) {
+						firstUnoccupied = std::countr_zero(unoccupied) + (it - begin);
+						if(empties) {
+							auto ins = begin + firstUnoccupied;
+							auto byte = reinterpret_cast<std::byte*>(slotsBegin) + firstUnoccupied;
+							if(*byte == _tombstone) --_tombstoneCount;
+							*byte = *reinterpret_cast<std::byte*>(&H2Mask);
+							xtd::memory::moveOrCopyTo(ins, val);
+							++_size;
+							return ins;
+						}
+						return findAndInsertLoop<wrappedAround, true>(
+							val, H2Mask, group + 1, it + 16, end, slotsBegin, begin, ideal, slotsEnd,
+							firstUnoccupied);
+					}
+				}
+				else {
+					//At the end of lookup chain
+					if(empties) {
+						auto ins = begin + firstUnoccupied;
+						auto byte = reinterpret_cast<std::byte*>(slotsBegin) + firstUnoccupied;
+						if(*byte == _tombstone) --_tombstoneCount;
+						*byte = *reinterpret_cast<std::byte*>(&H2Mask);
+						xtd::memory::moveOrCopyTo(ins, val);
+						++_size;
+						return ins;
+					}
+				}
+			}
+			if constexpr(!wrappedAround) {
+				return findAndInsertLoop<true, firstUnoccupiedSet>(
+					val, H2Mask, slotsBegin, begin, ideal, 
+					slotsBegin, begin, ideal, slotsEnd, firstUnoccupied);
+			}
+			else {
+				return _end;
+			}
+		}
+
+		inline PointerType eraseImpl(ConstPointerType it) {
 			--_size;
 			auto offset = (it - _begin);
+			auto mutableIt = _begin + offset;
 			auto group = _slotsBegin + (offset / _groupSize);
 			auto slot = reinterpret_cast<std::byte*>(_slotsBegin) + offset;
-
-			uint32_t empties = xtd::simd::movemask(xtd::simd::cmpeq(group, _emptyMask));
+			xtd::simd::I8x16 emptyMask(_empty);
+			uint32_t empties = xtd::simd::movemask(xtd::simd::cmpeq(*group, emptyMask));
 			if(empties) *slot = _empty;
 			else {
 				*slot = _tombstone;
 				++_tombstoneCount;
 			}
 			
-			xtd::memory::destroyAt(it);
-			return it;
+			xtd::memory::destroyAt(mutableIt);
+			return mutableIt;
 		}
 
-		inline std::byte getH2(SizeType hash) {
-			constexpr const SizeType mask = ((SizeType(1) << 8) - 1);
+		static inline std::byte getH2(SizeType hash) {
+			constexpr const SizeType mask = ((SizeType(1) << 7) - 1);
 			return static_cast<std::byte>(hash & mask);
 		}
 
-		inline SizeType getH1(SizeType hash) {
-			return hash >> 7;
-		}
-
-		inline PointerType allocate(SizeType size) {
-			return _policy.alloc.allocate(size * sizeof(ValueType), alignof(ValueType));
-		}
-
-		inline void deallocate(PointerType begin, PointerType end) {
-			_policy.alloc.deallocate(begin, (end - begin) * sizeof(ValueType), alignof(ValueType));
-		}
+		static inline SizeType getH1(SizeType hash) { return hash >> 7; }
+		inline PointerType allocate(SizeType size) { return reinterpret_cast<PointerType>(_policy.alloc.allocate(size * sizeof(ValueType), alignof(ValueType))); }
+		inline void deallocate(PointerType begin, PointerType end) { _policy.alloc.deallocate(begin, (end - begin) * sizeof(ValueType), alignof(ValueType)); }
 
 		inline xtd::simd::I8x16* allocateSlots(SizeType size) {
 			auto bytes = size * sizeof(xtd::simd::I8x16) + sizeof(std::byte);
-			auto slots = _policy.alloc.allocate(bytes, alignof(xtd::simd::I8x16));
-			std::memset(slots, std::numeric_limits<uint64_t>::max(), bytes);
-			*(slots + bytes - 1) = _sentinel;
+			auto slots = reinterpret_cast<xtd::simd::I8x16*>(_policy.alloc.allocate(bytes, alignof(xtd::simd::I8x16)));
+			std::memset(slots, static_cast<uint8_t>(_empty), bytes);
+			(*reinterpret_cast<std::byte*>(slots + size)) = _sentinel;
 			return slots;
 		}
 
 		inline void deallocateSlots(xtd::simd::I8x16* begin, xtd::simd::I8x16* end) {
 			_policy.alloc.deallocate(begin, (end - begin) * sizeof(xtd::simd::I8x16) + sizeof(std::byte), alignof(xtd::simd::I8x16));
+		}
+
+		void copyOther(const SwissTable& other) {
+			auto it = _begin;
+			auto itOther = other._begin;
+			auto group = _slotsBegin;
+			auto groupOther = other._slotsBegin;
+			xtd::simd::I8x16 emptyThresholdMask(_empty);
+			for(; group < _slotsEnd; it += 16, itOther += 16, ++group, ++groupOther) {
+				*group = *groupOther;
+				uint32_t occupied = xtd::simd::movemask(xtd::simd::cmpgt(*group, emptyThresholdMask));
+				while(occupied) {
+					int i = std::countr_zero(occupied);
+					auto dst = it + i;
+					auto src = itOther + i;
+					xtd::memory::copyTo(dst, *src);
+					occupied &= occupied - 1u; //Clears lowest 1 bit
+				}
+			}
 		}
 	};
 }

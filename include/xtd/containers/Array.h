@@ -18,6 +18,7 @@ namespace xtd::containers {
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
+        using ConstPointerType = const ValueType *;
         using IteratorType = ContiguousIteratorBase<ValueType>;
         using ConstIteratorType = ContiguousIteratorBase<const ValueType>;
 
@@ -75,7 +76,7 @@ namespace xtd::containers {
         
         static constexpr inline SizeType size() noexcept { return _size; }
         constexpr inline PointerType data() { return _data; }
-        constexpr inline const PointerType data() const { return _data; }
+        constexpr inline ConstPointerType data() const { return _data; }
 
         constexpr ValueType& back() { return _data[_size - 1]; }
         constexpr const ValueType& back() const { return _data[_size - 1]; }

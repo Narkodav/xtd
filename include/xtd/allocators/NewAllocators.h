@@ -13,7 +13,11 @@ namespace xtd::allocators {
     struct DeallocatorNew {
         using Allocator = AllocatorNew;
         inline void deallocate(void* ptr, size_t size, size_t align) noexcept {
-            ::operator delete(ptr, size, std::align_val_t(align));
+            try {
+                ::operator delete(ptr, size, std::align_val_t(align));
+            } catch (...) {
+                std::terminate();
+            }
         }
     };
 
