@@ -1,14 +1,18 @@
 #pragma once
-#if defined(_WIN32)
-  #if defined(XTD_BUILD_SHARED)
-    #define XTD_API __declspec(dllexport)
-  #elif defined(XTD_SHARED)
-    #define XTD_API __declspec(dllimport)
-  #else
-    #define XTD_API
-  #endif
+#if defined(_WIN32) || defined(__CYGWIN__)
+    #if defined(XTD_BUILD_SHARED)
+        #define XTD_API __declspec(dllexport)
+    #elif defined(XTD_SHARED)
+        #define XTD_API __declspec(dllimport)
+    #elif defined(XTD_STATIC)
+        #define XTD_API
+    #else
+        #error "Define XTD_BUILD_SHARED, XTD_SHARED or XTD_STATIC"
+    #endif
+#elif defined(__GNUC__) || defined(__clang__)
+    #define XTD_API __attribute__((visibility("default"))) //Mark exports as explicitly publicly visible
 #else
-  #define XTD_API
+    #define XTD_API
 #endif
 
 #if defined(__GNUC__) 

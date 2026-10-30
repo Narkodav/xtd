@@ -162,8 +162,8 @@ namespace xtd::containers {
 
 		SwissTable(const SwissTable& other) requires std::is_default_constructible_v<Policy> 
 			: _policy({policyTypeCopyConstruction<HasherType>(other._policy.hasher), 
-				policyTypeCopyConstruction<ComparatorType>(other._policy.alloc), 
-				policyTypeCopyConstruction<AllocatorType>(other._policy.comparator)}), 
+				policyTypeCopyConstruction<ComparatorType>(other._policy.comparator), 
+				policyTypeCopyConstruction<AllocatorType>(other._policy.alloc)}), 
 			_begin(allocate(other.capacity())), _end(_begin + other.capacity()),
 			_slotsBegin(allocateSlots(other.capacity() / _groupSize)),  _slotsEnd(_slotsBegin + other.capacity() / _groupSize),
 			_size(other.size()), _tombstoneCount(other._tombstoneCount) {

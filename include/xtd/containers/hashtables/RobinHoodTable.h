@@ -154,8 +154,8 @@ namespace xtd::containers {
 
 		RobinHoodTable(const RobinHoodTable& other) requires std::is_default_constructible_v<Policy> 
 			: _policy({policyTypeCopyConstruction<HasherType>(other._policy.hasher), 
-				policyTypeCopyConstruction<ComparatorType>(other._policy.alloc), 
-				policyTypeCopyConstruction<AllocatorType>(other._policy.comparator), 
+				policyTypeCopyConstruction<ComparatorType>(other._policy.comparator), 
+				policyTypeCopyConstruction<AllocatorType>(other._policy.alloc), 
 				policyTypeCopyConstruction<GrowthType>(other._policy.growth)}), 
 			_size(other.size()), _begin(allocate(other.capacity())), _end(_begin + other.capacity()) {
 			copyOther(other);

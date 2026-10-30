@@ -1,81 +1,6 @@
 project('xtd', 'cpp', version : '0.1.0', default_options : ['cpp_std=c++20', 'warning_level=3'])
 
-inc_dir = include_directories('include')
-
-xtd_headers = files(
-    #debug
-    'include/xtd/debug/Checks.h',
-
-    # containers
-    'include/xtd/containers/Traits.h',
-    'include/xtd/containers/Array.h',
-    'include/xtd/containers/Vector.h',
-    'include/xtd/containers/Span.h',
-    'include/xtd/containers/PointerIterators.h',
-    'include/xtd/containers/ByteArray.h',
-    'include/xtd/containers/UnorderedSet.h',
-    'include/xtd/containers/UnorderedMap.h',
-    'include/xtd/containers/Pair.h',
-    'include/xtd/containers/Tuple.h',
-
-    # containers/hashtables
-    'include/xtd/containers/hashtables/RobinHoodTable.h',
-    'include/xtd/containers/hashtables/SwissTable.h',
-
-    # hash
-    'include/xtd/hash/Hash.h',
-
-    # simd
-    'include/xtd/simd/Functions.h',
-    'include/xtd/simd/Support.h',
-
-    # memory
-    'include/xtd/memory/Traits.h',
-    # 'include/xtd/memory/UniquePtr.h',
-    # 'include/xtd/memory/SharedPtr.h',
-    # 'include/xtd/memory/WeakPtr.h',
-    # 'include/xtd/memory/StrongPtr.h',
-    'include/xtd/memory/Lifetime.h',
-
-    # allocators
-    'include/xtd/allocators/NewAllocators.h',
-    'include/xtd/allocators/Traits.h',
-
-    # threading
-    'include/xtd/threading/NativeThread.h',
-    'include/xtd/threading/Thread.h',
-    'include/xtd/threading/Latch.h',
-    'include/xtd/threading/Mutex.h',
-    'include/xtd/threading/ScopedLock.h',
-    'include/xtd/threading/SharedMutex.h',
-    'include/xtd/threading/TinyMutex.h',
-
-    # platform
-    'include/xtd/platform/Utilities.h',
-    'include/xtd/platform/Macros.h',
-
-    # time
-    'include/xtd/time/Detail.h',
-    'include/xtd/time/Duration.h',
-    'include/xtd/time/GpsClock.h',
-    'include/xtd/time/HighResolutionClock.h',
-    'include/xtd/time/ProcessCpuClock.h',
-    'include/xtd/time/Ratio.h',
-    'include/xtd/time/SteadyClock.h',
-    'include/xtd/time/SystemClock.h',
-    'include/xtd/time/TaiClock.h',
-    'include/xtd/time/TimePoint.h',
-    'include/xtd/time/UtcClock.h',
-    'include/xtd/time/Traits.h',
-
-    # utility
-    'include/xtd/utility/Functions.h',
-
-    # math
-    'include/xtd/math/Utilities.h',
-    'include/xtd/math/Uint.h',
-    'include/xtd/math/UintOperations.h',
-)
+xtd_inc = include_directories('include')
 
 xtd_sources = files(
     # threading
@@ -91,24 +16,36 @@ xtd_sources = files(
 is_windows = host_machine.system() == 'windows'
 
 xtd_deps = []
+xtd_pc_libs = []
 if is_windows
     # WaitOnAddress / WakeByAddress* live in Synchronization.lib
     xtd_deps += meson.get_compiler('cpp').find_library('synchronization')
+    xtd_pc_libs += ['-lsynchronization']
 endif
 
-xtd_libs = both_libraries('xtd',
+xtd_shared_lib = shared_library('xtd_shared',
     xtd_sources,
-    include_directories : inc_dir,
+    include_directories : xtd_inc,
     dependencies : xtd_deps,
-    install : true,
-    version : meson.project_version(),
-    soversion : '0',
     cpp_args : ['-DXTD_BUILD_SHARED'],
+    gnu_symbol_visibility : 'hidden',
+    install : true,
+    version : meson.project_version()
+)
+
+xtd_static_lib = static_library('xtd_static',
+    xtd_sources,
+    include_directories : xtd_inc,
+    dependencies : xtd_deps,
+    cpp_args : ['-DXTD_STATIC'],
+    install : true,
+    pic : true,
 )
 
 xtd_dep_shared = declare_dependency(
-    include_directories : inc_dir,
-    link_with : xtd_libs.get_shared_lib(),
+    include_directories : xtd_inc,
+    link_with : xtd_shared_lib,
+    dependencies : xtd_deps,
     compile_args : ['-DXTD_SHARED'],
 )
 
@@ -116,24 +53,35 @@ xtd_dep_shared = declare_dependency(
 # system lib too. (Meson usually propagates this automatically, but
 # being explicit is harmless.)
 xtd_dep_static = declare_dependency(
-    include_directories : inc_dir,
-    link_with : xtd_libs.get_static_lib(),
+    include_directories : xtd_inc,
+    link_with : xtd_static_lib,
     dependencies : xtd_deps,
+    compile_args : ['-DXTD_STATIC'],
 )
 
-xtd_dep = get_option('default_library') == 'static' ? xtd_dep_static : xtd_dep_shared
+meson.override_dependency('xtd', xtd_dep_shared, static: false)
+meson.override_dependency('xtd', xtd_dep_static, static: true)
 
-meson.override_dependency('xtd', xtd_dep)
-
-install_headers(xtd_headers, subdir: 'xtd', preserve_path : true)
+install_subdir('include/', install_dir: get_option('includedir'), strip_directory: true)
 
 pkg = import('pkgconfig')
 pkg.generate(
-    xtd_libs,
-    name: 'xtd',
-    description: 'An extended std library for c++',
+    xtd_shared_lib,
+    name: 'xtd-shared',
+    description: 'An extended std library for c++ (shared)',
     version: '0.1.0',
-    subdirs: ['.'] # Installs include/ directly into the target include path
+    filebase: 'xtd-shared',
+    extra_cflags: ['-DXTD_SHARED'],
+    libraries_private: xtd_pc_libs
+)
+pkg.generate(
+    xtd_static_lib,
+    name: 'xtd-static',
+    description: 'An extended std library for c++ (static)',
+    version: '0.1.0',
+    filebase: 'xtd-static',
+    extra_cflags: ['-DXTD_STATIC'],
+    libraries: xtd_pc_libs
 )
 
 gtest_dep = dependency('gtest', main: true, 
@@ -177,7 +125,19 @@ xtd_test_sources = files(
     'tests/xtd/math/UintOperations.cpp',
 )
 
-test_exe = executable('xtd_test', xtd_test_sources, 
-    include_directories : inc_dir, dependencies: [xtd_dep, gtest_dep])
+xtd_shared_tests = executable(
+    'xtd_test_shared',
+    xtd_test_sources,
+    dependencies : [xtd_dep_shared, gtest_dep],
+    include_directories : xtd_inc,
+)
 
-test('unit_tests', test_exe)
+xtd_static_tests = executable(
+    'xtd_test_static',
+    xtd_test_sources,
+    dependencies : [xtd_dep_static, gtest_dep],
+    include_directories : xtd_inc,
+)
+
+test('xtd_tests_shared', xtd_shared_tests)
+test('xtd_tests_static', xtd_static_tests)

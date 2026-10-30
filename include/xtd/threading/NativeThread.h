@@ -47,34 +47,34 @@ namespace xtd::threading {
         //     pthread_t h = static_cast<pthread_t>(t.handle()); // or reinterpret_cast if pthread_t is a pointer on your platform
         //     pthread_setaffinity_np(h, sizeof(cpuset), &cpuset);
         // #endif
-        inline HandleType handle() const noexcept;
-        inline IdType id() const noexcept;
+        HandleType handle() const noexcept;
+        IdType id() const noexcept;
 
         bool create(FunctionType func, void* data);
 #if defined(XTD_PLATFORM_WINDOWS)
-        inline unsigned join();
+        unsigned join();
 #else
-        inline void* join();
+        void* join();
 #endif
-        inline bool joinable() const;
-        inline void detach();
+        bool joinable() const;
+        void detach();
 
         // returns the id of this thread
-        static inline IdType thisId();
+        static IdType thisId();
         // returns the handle to the current thread
-        static inline HandleType thisHandle();
-        static inline void yield();
+        static HandleType thisHandle();
+        static void yield();
         // unlike yield this doesn't give up a time slice to another thread, its a pure CPU hint, use for something like wait loops
         static inline void pause() { _mm_pause(); } 
 
         //Terminates the thread, note that this doesn't unwind the stack, so destructors will not be ran
-        static inline void terminate(ReturnType ret);
+        static void terminate(ReturnType ret);
 
 #if defined(XTD_PLATFORM_WINDOWS)
-        static inline void sleep(xtd::time::MilliSecond<unsigned long> time);
+        static void sleep(xtd::time::MilliSecond<unsigned long> time);
 #else
         // Nano must be between 0 and 999'999'999
-        static inline void sleep(xtd::time::Second<> sec, xtd::time::NanoSecond<> nano);
+        static void sleep(xtd::time::Second<> sec, xtd::time::NanoSecond<> nano);
 #endif
     };
 }
