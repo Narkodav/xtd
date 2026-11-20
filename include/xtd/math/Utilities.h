@@ -121,18 +121,16 @@ namespace xtd::math {
 		uint64_t hi;
 		uint64_t lo = _umul128(a, b, &hi);
 		return { lo, hi };
-	#endif
-	
 		// ---------------- GCC / Clang __uint128_t ----------------
-	#if defined(__SIZEOF_INT128__)
+	#elif defined(__SIZEOF_INT128__)
 		__uint128_t res = static_cast<__uint128_t>(a) * b;
 		uint64_t lo = static_cast<uint64_t>(res);
 		uint64_t hi = static_cast<uint64_t>(res >> 64);
 		return { lo, hi };
-	#endif
-
+	#else
 		// ---------------- Branchless fallback (manual 64-bit split) ----------------
 		return multFallback(a, b);
+	#endif
 	}
 
 	// ================== Addition with carry ==================
@@ -140,23 +138,14 @@ namespace xtd::math {
 	requires std::is_unsigned_v<T>
 	static inline std::pair<T, bool> addWithCarry(T a, T b, bool carry) // returns a pair where first is result and second is carry
 	{
-		// ---------------- MSVC intrinsics ----------------
-	#if defined(_MSC_VER) && !defined(__SIZEOF_INT128__)
 		if constexpr (sizeof(T) == 8) {
+		// ---------------- MSVC intrinsics ---------------
+	#if defined(_MSC_VER) && !defined(__SIZEOF_INT128__)
 			T res;
 			carry = _addcarry_u64(static_cast<unsigned char>(carry), a, b, &res);
 			return { res, carry };
-		}
-		else if constexpr (sizeof(T) == 4) {
-			T res;
-			carry = _addcarry_u32(static_cast<unsigned char>(carry), a, b, &res);
-			return { res, carry };
-		}
-	#endif
-
-		// ---------------- __uint128_t ----------------	
-		if constexpr (sizeof(T) == 8) {
-	#if defined(__SIZEOF_INT128__)
+		// ---------------- __uint128_t ----------------
+	#elif defined(__SIZEOF_INT128__)
 			__uint128_t sum = static_cast<__uint128_t>(a) + b + carry;
 			carry = static_cast<bool>(sum >> 64);
 			return { static_cast<uint64_t>(sum), carry };
@@ -172,6 +161,11 @@ namespace xtd::math {
 			carry = (res < a) || (carry && res == a);
 			return { res, carry };
 	#endif
+		}
+		else if constexpr (sizeof(T) == 4) {
+			T res;
+			carry = _addcarry_u32(static_cast<unsigned char>(carry), a, b, &res);
+			return { res, carry };
 		}
 		else {
 			static const size_t bits = sizeof(T) * 8;
@@ -222,23 +216,21 @@ namespace xtd::math {
 			borrow = _subborrow_u32(static_cast<unsigned char>(borrow), a, b, &res);
 			return { res, borrow };
 		}
-	#endif
-
 		// ---------------- GCC / Clang builtins ----------------
-	#if defined(__GNUC__) || defined(__clang__)
+	#elif defined(__GNUC__) || defined(__clang__)
 		{
 			T res;
 			auto borrowIntermediate = __builtin_sub_overflow(a, b, &res);
 			borrow = __builtin_sub_overflow(res, static_cast<T>(borrow), &res) | borrowIntermediate;
 			return { res, borrow };
 		}
-	#endif
-
+	#else
 		// ---------------- Branchless fallback ----------------
 		T t = a - b;
 		T res = t - borrow;
 		borrow = (a < b) || (borrow && a == b);
 		return { res, borrow };
+	#endif
 	}
 
 	template <typename T>

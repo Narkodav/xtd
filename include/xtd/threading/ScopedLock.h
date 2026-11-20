@@ -24,6 +24,8 @@ namespace xtd::threading {
             }
             return *this;
         }
+
+        const MutexT& mutex() const { return _mutex; }
     };
 
     template<typename Mutex>

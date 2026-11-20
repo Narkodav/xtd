@@ -29,33 +29,33 @@ namespace xtd::time {
         template<intmax_t otherNum, intmax_t otherDenom>
         constexpr auto operator+(const Ratio<otherNum, otherDenom>&) const {
             using Other = Ratio<otherNum, otherDenom>;
-            constexpr intmax_t num = Self::num * Other::den + Other::num * Self::den;
-            constexpr intmax_t den = Self::den * Other::den;
-            return Ratio<num, den>();
+            constexpr intmax_t numRes = Self::num * Other::den + Other::num * Self::den;
+            constexpr intmax_t denRes = Self::den * Other::den;
+            return Ratio<numRes, denRes>();
         }
 
         template<intmax_t otherNum, intmax_t otherDenom>
         constexpr auto operator-(const Ratio<otherNum, otherDenom>&) const {
             using Other = Ratio<otherNum, otherDenom>;
-            constexpr intmax_t num = Self::num * Other::den - Other::num * Self::den;
-            constexpr intmax_t den = Self::den * Other::den;
-            return Ratio<num, den>();
+            constexpr intmax_t numRes = Self::num * Other::den - Other::num * Self::den;
+            constexpr intmax_t denRes = Self::den * Other::den;
+            return Ratio<numRes, denRes>();
         }
 
         template<intmax_t otherNum, intmax_t otherDenom>
         constexpr auto operator*(const Ratio<otherNum, otherDenom>&) const {
             using Other = Ratio<otherNum, otherDenom>;
-            constexpr intmax_t num = Self::num * Other::num;
-            constexpr intmax_t den = Self::den * Other::den;
-            return Ratio<num, den>();
+            constexpr intmax_t numRes = Self::num * Other::num;
+            constexpr intmax_t denRes = Self::den * Other::den;
+            return Ratio<numRes, denRes>();
         }
 
         template<intmax_t otherNum, intmax_t otherDenom>
         constexpr auto operator/(const Ratio<otherNum, otherDenom>&) const {
             using Other = Ratio<otherNum, otherDenom>;
-            constexpr intmax_t num = Self::num * Other::den;
-            constexpr intmax_t den = Self::den * Other::num;
-            return Ratio<num, den>();
+            constexpr intmax_t numRes = Self::num * Other::den;
+            constexpr intmax_t denRes = Self::den * Other::num;
+            return Ratio<numRes, denRes>();
         }
 
         template<intmax_t otherNum, intmax_t otherDenom>

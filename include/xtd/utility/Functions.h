@@ -1,4 +1,5 @@
 #pragma once
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -58,6 +59,9 @@ namespace xtd::utility {
             return n;
     }
 
+    // UB when num = 0
+    constexpr size_t log2(size_t num) { return std::bit_width(num) - 1; }
+
     // Default constructs
     template<typename IteratorType, typename... Args>
     constexpr IteratorType constructRange(IteratorType begin, IteratorType end, Args&&... args) {
@@ -100,20 +104,68 @@ namespace xtd::utility {
         return destroyRange(begin, begin + size);
     }
 
+    namespace detail {
+        // "move if possible, else copy" for construction
+        template<typename T>
+        inline constexpr bool canMoveConstruct = std::is_constructible_v<T, T&&>;
+        template<typename T>
+        inline constexpr bool canCopyConstruct = std::is_constructible_v<T, T&>;
+        template<typename T>
+        inline constexpr bool canConstruct = canMoveConstruct<T> || canCopyConstruct<T>;
+        template<typename T>
+        inline constexpr bool nothrowConstruct = canMoveConstruct<T>
+            ? std::is_nothrow_constructible_v<T, T&&>
+            : std::is_nothrow_constructible_v<T, T&>;
+
+        // ...and for assignment To = From
+        template<typename To, typename From>
+        inline constexpr bool canMoveAssign = std::is_assignable_v<To&, From&&>;
+        template<typename To, typename From>
+        inline constexpr bool canCopyAssign = std::is_assignable_v<To&, From&>;
+        template<typename To, typename From>
+        inline constexpr bool canAssign = canMoveAssign<To, From> || canCopyAssign<To, From>;
+        template<typename To, typename From>
+        inline constexpr bool nothrowAssign = canMoveAssign<To, From>
+            ? std::is_nothrow_assignable_v<To&, From&&>
+            : std::is_nothrow_assignable_v<To&, From&>;
+
+        template<typename To, typename From>
+        constexpr void assign(To& to, From& from) noexcept(nothrowAssign<To, From>) {
+            if constexpr (canMoveAssign<To, From>) to = std::move(from);
+            else                                      to = from;
+        }
+
+        template<typename T>
+        constexpr T makeTmp(T& src) noexcept(nothrowConstruct<T>) {
+            if constexpr (canMoveConstruct<T>) return T(std::move(src));
+            else                                 return T(src);
+        }
+
+        // Pick R for the temporary if it's constructible and at least as good as L:
+        //   - L isn't constructible, or
+        //   - R's construction is nothrow, or L's isn't
+        template<typename R, typename L>
+        inline constexpr bool tmpFromR = canConstruct<R> && (!canConstruct<L> || nothrowConstruct<R> || !nothrowConstruct<L>);
+
+        // nothrow if both types are nothrow assignable in some fashion and if either R or L is nothrow constructible
+        template<typename R, typename L>
+        inline constexpr bool nothrowSwap = nothrowAssign<R, L> && nothrowAssign<L, R> && (tmpFromR<R, L> ? nothrowConstruct<R> : nothrowConstruct<L>);
+    }
+
     template<typename R, typename L>
-    constexpr void swap(R& r, L& l) noexcept(std::is_nothrow_move_constructible_v<R> || (std::is_nothrow_move_assignable_v<R> && std::is_nothrow_move_assignable_v<L>)) {
-        if constexpr (std::is_nothrow_move_constructible_v<R> && std::is_nothrow_move_assignable_v<R> && std::is_nothrow_move_assignable_v<L>) {
-            auto tmp = std::move(r);
-            r = std::move(l);
-            l = std::move(tmp);
-        } else if(std::is_nothrow_move_constructible_v<R>){
-            auto tmp = std::move(r);
-            r = l;
-            l = tmp;
-        } else if(std::is_nothrow_move_assignable_v<R> && std::is_nothrow_move_assignable_v<L>){
-            auto tmp = r;
-            r = std::move(l);
-            l = std::move(tmp);
+    constexpr void swap(R& r, L& l) noexcept(detail::nothrowSwap<R, L>) {
+        static_assert(detail::canConstruct<R> || detail::canConstruct<L>, "swap: at least one of R or L must be move- or copy-constructible (needed for the temporary)");
+        static_assert(detail::canAssign<R, L>, "swap: R must be move- or copy-assignable from L");
+        static_assert(detail::canAssign<L, R>, "swap: L must be move- or copy-assignable from R");
+
+        if constexpr (detail::tmpFromR<R, L>) {
+            R tmp = detail::makeTmp(r);
+            detail::assign(r, l);
+            detail::assign(l, tmp);
+        } else {
+            L tmp = detail::makeTmp(l);
+            detail::assign(l, r);
+            detail::assign(r, tmp);
         }
     }
 

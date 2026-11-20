@@ -70,22 +70,22 @@ namespace xtd::time {
         using ValueType     = int64_t;
         using Period        = Nano;
         using Duration      = Duration<ValueType, Period>;
-        using TimePointT    = TimePoint<UtcClock, Duration>;
+        using TimePoint    = TimePointBase<UtcClock, Duration>;
         static constexpr bool isSteady = false;
 
-        static TimePointT now() noexcept {
+        static TimePoint now() noexcept {
             return fromSystem(SystemClock::now());
         }
 
         // Unix time smears the leap second, so its literally just UTC time minus the accumulated leap seconds
-        static TimePointT fromSystem(const SystemClock::TimePointT& tp) noexcept {
+        static TimePoint fromSystem(const SystemClock::TimePoint& tp) noexcept {
             int64_t unixNs = tp.timeSinceEpoch().count();
             int64_t unixS  = unixNs / 1'000'000'000;
             int32_t offsetS = detail::taiUtcOffsetForUnixTime(unixS);
-            return TimePointT(Duration(unixNs + static_cast<int64_t>(offsetS) * 1'000'000'000));
+            return TimePoint(Duration(unixNs + static_cast<int64_t>(offsetS) * 1'000'000'000));
         }
 
-        static SystemClock::TimePointT toSystem(const TimePointT& tp) noexcept {
+        static SystemClock::TimePoint toSystem(const TimePoint& tp) noexcept {
             int64_t utcNs = tp.timeSinceEpoch().count();
 
             // find offset in effect, and detect whether utcNs falls inside the
@@ -110,11 +110,11 @@ namespace xtd::time {
             if (inLeapSecond) {
                 // Unambiguous choice: map to the instant just before Unix time
                 // repeats, matching std's tie-break rather than leaving it undefined.
-                return SystemClock::TimePointT(SystemClock::Duration(
+                return SystemClock::TimePoint(SystemClock::Duration(
                     leapInstantUnixS * 1'000'000'000 - 1));
             }
 
-            return SystemClock::TimePointT(SystemClock::Duration(utcNs - offsetAfter * 1'000'000'000));
+            return SystemClock::TimePoint(SystemClock::Duration(utcNs - offsetAfter * 1'000'000'000));
         }
     };
 }

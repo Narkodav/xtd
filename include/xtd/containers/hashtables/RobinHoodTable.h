@@ -81,7 +81,7 @@ namespace xtd::containers {
 		using SizeType = S;
 		static inline const S _sentinel = std::numeric_limits<S>::max() - 1;
 		S distance;
-		bool sentinel() const { return distance != _sentinel; }
+		bool sentinel() const { return distance == _sentinel; }
 		void setSentinel() { this->distance = _sentinel; }
 	};
 
@@ -107,7 +107,7 @@ namespace xtd::containers {
         using GrowthType = G;
     };
 
-	template<typename T, typename Policy, size_t initialCapacity = 16, float loadThreshold = 0.9f>
+	template<typename T, typename P, size_t initialCapacity = 16, float loadThreshold = 0.9f>
 	class RobinHoodTable {
 		static_assert(loadThreshold > 0 && loadThreshold <= 1.0f, "loadThreshold must be between 0 and 1 and cannot be exactly 0");
 		static_assert(initialCapacity > 0, "initialCapacity must be greater than 0");
@@ -118,13 +118,14 @@ namespace xtd::containers {
         using PointerType = ValueType*;
 		using BucketType = RobinHoodBucket<T, size_t>;
 		using SentinelBucketType = RobinHoodSentinelBucket<size_t>;
-        
-        using HasherType = typename Policy::HasherType;
-		using ComparatorType = typename Policy::ComparatorType;
-		using AllocatorType = typename Policy::AllocatorType;
-		using GrowthType = typename Policy::GrowthType;
 
-		using Self = RobinHoodTable<ValueType, Policy, initialCapacity, loadThreshold>;
+        using PolicyType = P;
+        using HasherType = typename PolicyType::HasherType;
+		using ComparatorType = typename PolicyType::ComparatorType;
+		using AllocatorType = typename PolicyType::AllocatorType;
+		using GrowthType = typename PolicyType::GrowthType;
+
+		using Self = RobinHoodTable<ValueType, PolicyType, initialCapacity, loadThreshold>;
 
 		using IteratorType = RobinHoodIteratorBase<BucketType, Self>;
 		using ConstIteratorType = RobinHoodIteratorBase<const BucketType, const Self>;
@@ -137,15 +138,15 @@ namespace xtd::containers {
         };
 
 	private:
+		XTD_NO_UNIQUE_ADDRESS Policy _policy;
 		BucketType* _begin;
 		BucketType* _end;
 		SizeType _size;
-		XTD_NO_UNIQUE_ADDRESS Policy _policy;
 
 	public:
-		RobinHoodTable() requires std::is_default_constructible_v<Policy> : _policy(), _size(0), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity) {}
+		RobinHoodTable() requires std::is_default_constructible_v<Policy> : _policy(), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity), _size(0) {}
 		RobinHoodTable(Policy&& policy) requires std::is_default_constructible_v<Policy> 
-			: _policy(std::move(policy)), _size(0), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity) {}
+			: _policy(std::move(policy)), _begin(allocate(initialCapacity)), _end(_begin + initialCapacity), _size(0) {}
 
 		~RobinHoodTable() {
 			clear();
@@ -157,12 +158,16 @@ namespace xtd::containers {
 				policyTypeCopyConstruction<ComparatorType>(other._policy.comparator), 
 				policyTypeCopyConstruction<AllocatorType>(other._policy.alloc), 
 				policyTypeCopyConstruction<GrowthType>(other._policy.growth)}), 
-			_size(other.size()), _begin(allocate(other.capacity())), _end(_begin + other.capacity()) {
+			_begin(allocate(other.capacity())), _end(_begin + other.capacity()), _size(other.size()) {
 			copyOther(other);
 		}
 
 		RobinHoodTable& operator=(const RobinHoodTable& other) {
 			if(this == &other) return *this;
+			_policy = {policyTypeCopyConstruction<HasherType>(other._policy.hasher), 
+				policyTypeCopyConstruction<ComparatorType>(other._policy.comparator), 
+				policyTypeCopyConstruction<AllocatorType>(other._policy.alloc), 
+				policyTypeCopyConstruction<GrowthType>(other._policy.growth)};
 			clear();
 			deallocate(_begin, _end);
 
@@ -174,12 +179,11 @@ namespace xtd::containers {
 			return *this;
 		}
 
-		RobinHoodTable(RobinHoodTable&& other) requires std::is_default_constructible_v<Policy>  {
-			_policy = std::exchange(other._policy, Policy());
-			_begin = std::exchange(other._begin, other.allocate(initialCapacity));
-			_end = std::exchange(other._end, other._begin);
-			_size = std::exchange(other._size, 0);
-		}
+		RobinHoodTable(RobinHoodTable&& other) requires std::is_default_constructible_v<Policy> : 
+			_policy(std::exchange(other._policy, Policy())),
+			_begin(std::exchange(other._begin, other.allocate(initialCapacity))),
+			_end(std::exchange(other._end, other._begin + initialCapacity)),
+			_size(std::exchange(other._size, 0)) {}
 
 		RobinHoodTable& operator=(RobinHoodTable&& other) {
 			if(this == &other) return *this;
@@ -188,7 +192,7 @@ namespace xtd::containers {
 
 			_policy = std::exchange(other._policy, Policy());
 			_begin = std::exchange(other._begin, other.allocate(initialCapacity));
-			_end = std::exchange(other._end, other._begin);
+			_end = std::exchange(other._end, other._begin + initialCapacity);
 			_size = std::exchange(other._size, 0);
 
 			return *this;
@@ -229,13 +233,13 @@ namespace xtd::containers {
 
 		template<typename U>
 		constexpr BucketType* find(SizeType hash, const U& value) {
-			return const_cast<BucketType*>(std::as_const(*this).find(value, hash));
+			return const_cast<BucketType*>(std::as_const(*this).find(hash, value));
 		}
 
 		template<typename Key>
 		constexpr const BucketType* find(const Key& key) const { return findImpl(key, _policy.hasher(key)); }
 		template<typename Key>
-		constexpr const BucketType* find(const Key& key, SizeType hash) const  { 
+		constexpr const BucketType* find(SizeType hash, const Key& key) const  { 
 			XTD_DEBUG_VERIFY(hash == _policy.hasher(key), "Method was given an incorrect hash hint");
 			return findImpl(key, hash); 
 		}
@@ -247,6 +251,7 @@ namespace xtd::containers {
 		}
 
 		void clear() {
+			//if(_size == 0) return;
 			for(auto it = _begin; it < _end; ++it) {
 				if(it->occupied()) {
 					it->data.destroy();
@@ -257,9 +262,10 @@ namespace xtd::containers {
 		}
 
 		constexpr void rehash(size_t newCapacity) {
+			newCapacity = std::max(initialCapacity, newCapacity);
 			if(newCapacity == capacity()) return;
 			else if(newCapacity >= _size) rehashImpl(newCapacity);
-			else rehashImpl(_size);
+			else rehashImpl(std::max(initialCapacity, _size));
 		}
 
         constexpr bool empty() const noexcept { return _size == 0; }

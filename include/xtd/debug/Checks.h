@@ -20,9 +20,10 @@ namespace xtd::debug {
         }
     }
 
+    template<typename ErrorType>
     constexpr void require(bool expression, const char* exprString, const char* message, std::source_location loc = std::source_location::current()) {
         if(expression) return;
-        throw std::logic_error(std::format("Requirement \"{}\" not met at {}:{} in {}, \"{}\"", 
+        throw ErrorType(std::format("Requirement \"{}\" not met at {}:{} in {}, \"{}\"", 
             exprString, loc.file_name(), loc.line(), loc.function_name(), message));
     }
 
@@ -43,12 +44,12 @@ namespace xtd::debug {
     }
 }
 
-#define XTD_DEBUG_ALWAYS_VERIFY(expr, msg)    (::xtd::debug::alwaysVerify((expr), #expr, msg, std::source_location::current()))
-#define XTD_DEBUG_REQUIRE(expr, msg)          (::xtd::debug::require((expr), #expr, msg, std::source_location::current()))
+#define XTD_DEBUG_ALWAYS_VERIFY(expr, msg)      (::xtd::debug::alwaysVerify((expr), #expr, msg, std::source_location::current()))
+#define XTD_DEBUG_REQUIRE(expr, msg, err)       (::xtd::debug::require<err>((expr), #expr, msg, std::source_location::current()))
 
 #ifndef NDEBUG
-#define XTD_DEBUG_VERIFY(expr, msg)           (::xtd::debug::verify((expr), #expr, msg, std::source_location::current()))
+#define XTD_DEBUG_VERIFY(expr, msg)             (::xtd::debug::verify((expr), #expr, msg, std::source_location::current()))
 #else
-#define XTD_DEBUG_VERIFY(expr, msg)           ((void)0)
+#define XTD_DEBUG_VERIFY(expr, msg)             ((void)0)
 #endif
 

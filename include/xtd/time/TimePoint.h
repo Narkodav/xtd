@@ -4,7 +4,7 @@
 namespace xtd::time {
 
     template<typename C, typename Dur = typename C::Duration>
-    class TimePoint {
+    class TimePointBase {
     public:
         using Clock     = C;
         using Duration  = Dur;
@@ -15,14 +15,14 @@ namespace xtd::time {
         Duration _sinceEpoch;
 
     public:
-        constexpr TimePoint() = default;
-        constexpr explicit TimePoint(const Dur& d) : _sinceEpoch(d) {}
+        constexpr TimePointBase() = default;
+        constexpr explicit TimePointBase(const Dur& d) : _sinceEpoch(d) {}
 
-        // widening conversion from another TimePoint of the SAME clock,
+        // widening conversion from another TimePointBase of the SAME clock,
         // gated the same way Duration's converting ctor is
         template<typename Dur2>
         requires(std::is_convertible_v<Dur2, Duration>)
-        constexpr TimePoint(const TimePoint<Clock, Dur2>& other) : _sinceEpoch(other.timeSinceEpoch()) {}
+        constexpr TimePointBase(const TimePointBase<Clock, Dur2>& other) : _sinceEpoch(other.timeSinceEpoch()) {}
 
         constexpr Duration timeSinceEpoch() const { return _sinceEpoch; }
 
@@ -34,30 +34,30 @@ namespace xtd::time {
             return ToTimePoint(_sinceEpoch.template to<typename ToTimePoint::duration>());
         }
 
-        constexpr TimePoint& operator+=(const Dur& d) { _sinceEpoch += d; return *this; }
-        constexpr TimePoint& operator-=(const Dur& d) { _sinceEpoch -= d; return *this; }
+        constexpr TimePointBase& operator+=(const Dur& d) { _sinceEpoch += d; return *this; }
+        constexpr TimePointBase& operator-=(const Dur& d) { _sinceEpoch -= d; return *this; }
 
-        static constexpr TimePoint min() { return TimePoint(Dur::min()); }
-        static constexpr TimePoint max() { return TimePoint(Dur::max()); }
+        static constexpr TimePointBase min() { return TimePointBase(Dur::min()); }
+        static constexpr TimePointBase max() { return TimePointBase(Dur::max()); }
     };
 
     template<typename Clock, typename Dur1, typename Dur2>
-    constexpr auto operator-(const TimePoint<Clock, Dur1>& lhs, const TimePoint<Clock, Dur2>& rhs) {
+    constexpr auto operator-(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
         return lhs.timeSinceEpoch() - rhs.timeSinceEpoch();
     }
 
     template<typename Clock, typename Dur, typename Rep2, typename Period2>
-    constexpr auto operator+(const TimePoint<Clock, Dur>& tp, const Duration<Rep2, Period2>& d) {
-        return TimePoint<Clock, Dur>(tp.timeSinceEpoch() + d);
+    constexpr auto operator+(const TimePointBase<Clock, Dur>& tp, const Duration<Rep2, Period2>& d) {
+        return TimePointBase<Clock, Dur>(tp.timeSinceEpoch() + d);
     }
 
     template<typename Clock, typename Dur, typename Rep2, typename Period2>
-    constexpr auto operator+(const Duration<Rep2, Period2>& d, const TimePoint<Clock, Dur>& tp) {
-        return TimePoint<Clock, Dur>(tp + d);
+    constexpr auto operator+(const Duration<Rep2, Period2>& d, const TimePointBase<Clock, Dur>& tp) {
+        return TimePointBase<Clock, Dur>(tp + d);
     }
 
     template<typename Clock, typename Dur, typename Rep2, typename Period2>
-    constexpr auto operator-(const TimePoint<Clock, Dur>& tp, const Duration<Rep2, Period2>& d) {
-        return TimePoint<Clock, Dur>(tp.timeSinceEpoch() - d);
+    constexpr auto operator-(const TimePointBase<Clock, Dur>& tp, const Duration<Rep2, Period2>& d) {
+        return TimePointBase<Clock, Dur>(tp.timeSinceEpoch() - d);
     }
 }

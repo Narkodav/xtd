@@ -10,6 +10,16 @@
 #include "xtd/Macros.h"
 
 namespace xtd::containers {
+    template<xtd::allocators::AllocatorT A>
+    struct BidirectionalListPolicy {
+        using Alloc = A;
+    };
+
+    template<typename A>
+    concept BidirectionalListPolicyT = requires() {
+        typename A::Alloc;
+    };
+
     template <typename T, xtd::allocators::AllocatorT A = xtd::allocators::AllocatorNew>
     class BidirectionalList {
     public:

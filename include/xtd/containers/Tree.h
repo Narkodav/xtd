@@ -24,14 +24,14 @@ namespace xtd::containers {
     };
     
     // An abstract tree base
-    template<size_t _leafCount, typename T, typename Policy = TreePolicy<xtd::allocators::AllocatorNew>>
+    template<size_t _leafCount, typename T, typename P = TreePolicy<xtd::allocators::AllocatorNew>>
     class Tree {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
         using ConstPointerType = const ValueType*;
-        using PolicyType = Policy;
+        using PolicyType = P;
         
         using AllocatorType = typename PolicyType::Alloc;
 

@@ -7,8 +7,11 @@
 #include "xtd/containers/Span.h"
 #include "xtd/memory/Lifetime.h"
 #include "xtd/Macros.h"
+#include "xtd/utility/Functions.h"
 
 #include <concepts>
+#include <initializer_list>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 
@@ -25,13 +28,14 @@ namespace xtd::containers {
         typename A::Growth;
     };
     
-    template<typename T, typename Policy = VectorPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
-    class Vector : public SpanFunctions<Vector<T, Policy>, T, size_t, ContiguousIteratorBase<const T>> {
+    template<typename T, typename P = VectorPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
+    class Vector : public SpanFunctions<Vector<T, P>, T, size_t, ContiguousIteratorBase<const T>> {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
-        using PolicyType = Policy;
+        using ConstPointerType = const ValueType*;
+        using PolicyType = P;
         
         using AllocatorType = typename PolicyType::Alloc;
         using GrowthType = typename PolicyType::Growth;
@@ -60,11 +64,10 @@ namespace xtd::containers {
         };
 
     private:
+        XTD_NO_UNIQUE_ADDRESS Policy _policy;
         PointerType _begin;
         PointerType _end;
         PointerType _cap;
-
-        XTD_NO_UNIQUE_ADDRESS Policy _policy;
 
     public:
         Vector() requires(std::is_default_constructible_v<Policy>) : _policy(Policy()) {
@@ -80,16 +83,51 @@ namespace xtd::containers {
             for(auto it = _begin; it < _end; ++it) xtd::memory::constructAt(it);
         }
 
-        explicit Vector(SizeType size, Policy&& policy) requires(std::is_default_constructible_v<ValueType>) : _policy(std::move(policy)) {
+        explicit Vector(Policy&& policy, SizeType size) requires(std::is_default_constructible_v<ValueType>) : _policy(std::move(policy)) {
             init(alloc(size), size, size);
             for(auto it = _begin; it < _end; ++it) xtd::memory::constructAt(it);
+        }
+
+        Vector(std::initializer_list<ValueType> data) requires(std::is_default_constructible_v<Policy>) : _policy(Policy()) {
+            init(alloc(data.size()), data.size(), data.size());
+            auto i = 0;
+            for(auto it = _begin; it < _end; ++it, ++i) xtd::memory::constructAt(it, data.begin()[i]);
+        }
+
+        explicit Vector(Policy&& policy, std::initializer_list<ValueType> data) : _policy(std::move(policy)) {
+            init(alloc(data.size()), data.size(), data.size());
+            auto i = 0;
+            for(auto it = _begin; it < _end; ++it, ++i) xtd::memory::constructAt(it, data.begin()[i]);
+        }
+
+        template<typename... Args>
+        Vector(SizeType size, Args&&... args) requires(std::is_default_constructible_v<Policy>) : _policy(Policy()) {
+            ValueType val(std::forward<Args>(args)...);
+            _begin = alloc(size);
+            _cap = _begin + size;
+            fillImpl(size, val);
+        }
+
+        template<typename... Args>
+        explicit Vector(Policy&& policy, SizeType size, Args&&... args) : _policy(std::move(policy)) {
+            ValueType val(std::forward<Args>(args)...);
+            _begin = alloc(size);
+            _cap = _begin + size;
+            fillImpl(size, val);
         }
 
         Vector(const Vector& other) requires (std::is_copy_constructible_v<ValueType>)
         : _policy({policyTypeCopyConstruction<AllocatorType>(other._policy.alloc), policyTypeCopyConstruction<GrowthType>(other._policy.growth)}) {
             auto size = other.size();
-            auto cap = other.capacity();
-            init(alloc(size), size, cap);
+            init(alloc(size), size, size);
+            copyFrom(other.data(), other.size());
+        }
+
+        template<ArrayContainerType Other>
+        Vector(const Other& other) requires (std::is_copy_constructible_v<ValueType>)
+        : _policy({policyTypeCopyConstruction<AllocatorType>(other._policy.alloc), policyTypeCopyConstruction<GrowthType>(other._policy.growth)}) {
+            auto size = other.size();
+            init(alloc(size), size, size);
             copyFrom(other.data(), other.size());
         }
 
@@ -100,25 +138,18 @@ namespace xtd::containers {
             _cap = std::exchange(other._cap, other._begin);
         }
 
-        template<ArrayContainerType Other>
-        Vector& operator=(const Other& other) {
+        Vector& operator=(const Vector& other) requires (std::is_copy_constructible_v<ValueType>)
+        {
             if(this == &other) return *this;
-
-            auto size = other.size();
-
-            clearData();
-            if(size > capacity()) {
-                dealloc();
-                auto cap = growSize(capacity(), size);
-                _begin = alloc(cap);
-                _cap = _begin + cap;
-            }
-            copyFrom(other.data(), size);
-            _end = _begin + size;
-
+            copyContainer(other);
             return *this;
         }
 
+        template<ArrayContainerType Other> requires (std::is_copy_constructible_v<ValueType>)
+        Vector& operator=(const Other& other) {
+            copyContainer(other);
+            return *this;
+        }
 
         // The moved from allocator must have valid state
         Vector& operator=(Vector&& other) requires (std::is_move_assignable_v<Policy>) {
@@ -144,6 +175,12 @@ namespace xtd::containers {
         inline ValueType& operator[](SizeType i) { return const_cast<ValueType&>(std::as_const(*this)[i]); }
         inline const ValueType& operator[](SizeType i) const {
             XTD_DEBUG_VERIFY(_begin + i < _end, "out of bounds access to Vector data");
+            return _begin[i];
+        }
+
+        inline ValueType& at(SizeType i) { return const_cast<ValueType&>(std::as_const(*this).at(i)); }
+        inline const ValueType& at(SizeType i) const {
+            XTD_DEBUG_REQUIRE(_begin + i < _end, "out of bounds access to Vector data", std::out_of_range);
             return _begin[i];
         }
 
@@ -179,9 +216,10 @@ namespace xtd::containers {
         inline ConstIteratorType cend() const { return end(); }
         
         inline SizeType size() const { return _end - _begin; }
-        inline SizeType capacity() const { return _end - _cap; }
+        inline SizeType capacity() const { return _cap - _begin; }
         inline PointerType data() { return _begin; }
-        inline const PointerType data() const { return _begin; }
+        inline ConstPointerType data() const { return _begin; }
+        inline bool empty() const { return _end == _begin; }
 
         ValueType& back() { return _end[-1]; }
         const ValueType& back() const { return _end[-1]; }
@@ -202,8 +240,17 @@ namespace xtd::containers {
 
         template<typename... Args>
         IteratorType pushBack(Args&&... args) {
-            if(_end >= _cap) migrate(_policy.growth.grow(size() + 1), size());
-            xtd::memory::constructAt(_end, std::forward<Args>(args)...);
+            if(_end >= _cap) {
+                ValueType val(std::forward<Args>(args)...);
+                auto newCap = _policy.growth.grow(size() + 1);
+                auto newBegin = migrate(newCap);
+                xtd::memory::moveOrCopyTo(newBegin + size(), val);
+                dealloc();
+                init(newBegin, size(), newCap);
+            }
+            else {
+                xtd::memory::constructAt(_end, std::forward<Args>(args)...);
+            }
             return IteratorType(_end++);
         }
 
@@ -223,7 +270,9 @@ namespace xtd::containers {
             return IteratorType(_end - 1); 
         }
 
-        IteratorType insert(IteratorType target, IteratorType b, IteratorType e) {
+        IteratorType insert(IteratorType target, IteratorType b, IteratorType e)
+        requires (std::is_move_constructible_v<ValueType> || std::is_copy_constructible_v<ValueType>)
+        {
             auto cap = capacity();
             auto s = size();
             auto addition = e - b;
@@ -291,23 +340,36 @@ namespace xtd::containers {
             return target;
         }
 
-        void resize(SizeType newSize) {
+        
+
+        template<typename... Args>
+        void resize(SizeType newSize, Args&&... args) {
             auto priorSize = size();
             if(priorSize == newSize) return;
-            if(priorSize < newSize) grow(newSize);
+            if(priorSize < newSize) grow(newSize, std::forward<Args>(args)...);
             if(priorSize > newSize) shrink(newSize);
         }
 
-        void grow(SizeType newSize) {
+        template<typename... Args>
+        void grow(SizeType newSize, Args&&... args) {
             auto priorCap = capacity();
             if(priorCap >= newSize) {
-                for(auto it = _end; it < _begin + newSize; ++it) xtd::memory::constructAt(it);
+                for(auto it = _end; it < _begin + newSize; ++it) {
+                    ValueType val(std::forward<Args>(args)...);
+                    xtd::memory::moveOrCopyTo(it, val);
+                }
                 _end = _begin + newSize;
                 return;
             }
             auto newCap = growSize(priorCap, newSize);
-            auto itNew = migrate(newCap, newSize);
-            for(; itNew < _end; ++itNew) xtd::memory::constructAt(itNew);
+            auto newBegin = migrate(newCap);
+            auto priorSize = size();
+            dealloc();
+            init(newBegin, newSize, newCap);
+            for(auto it = _begin + priorSize; it < _end; ++it)  {
+                ValueType val(std::forward<Args>(args)...);
+                xtd::memory::moveOrCopyTo(it, val);
+            }
         }
 
         void shrink(SizeType newSize) {
@@ -317,7 +379,90 @@ namespace xtd::containers {
             return;
         }
 
+        void reserve(SizeType newCap) {
+            if(newCap == capacity()) return;
+            if(newCap < size()) shrinkToFit();
+            else reserveMore(newCap);
+        }
+
+        template<typename... Args>
+        requires (std::is_move_constructible_v<ValueType> || std::is_copy_constructible_v<ValueType>)
+        IteratorType fill(SizeType size, Args&&... args) {
+            ValueType val(std::forward<Args>(args)...);
+            clear();
+            if(capacity() < size) {
+                auto newCap = growSize(capacity(), size);
+                dealloc();
+                _begin = alloc(newCap);
+                _cap = _begin + newCap;
+            }
+            fillImpl(size, val);
+            return IteratorType(_end);
+        }
+
+        void shrinkToFit() { 
+            auto s = size();
+            _begin = migrate(s);
+            _cap = _end = _begin + s;
+        }
+
+        void swap(Vector& other) {
+            xtd::utility::swap(_begin, other._begin);
+            xtd::utility::swap(_end, other._end);
+            xtd::utility::swap(_cap, other._cap);
+            xtd::utility::swap(_policy, other._policy);
+        }
+
+        template<typename P>
+        bool operator==(const Vector<ValueType, P>& other) const {
+            if(size() != other.size()) return false;
+            for(size_t i = 0; i < size(); ++i) {
+                if (_begin[i] != other[i]) return false;
+            }
+            return true;
+        }
+
+        template<typename P>
+        bool operator!=(const Vector<ValueType, P>& other) const { return !(*this == other); }
+
+        IteratorType erase(const ConstIteratorType& b, const ConstIteratorType& e) 
+        requires (std::is_move_constructible_v<ValueType> || std::is_copy_constructible_v<ValueType>)
+        {
+            XTD_DEBUG_VERIFY(b.data() >= _begin && b.data() <= _end, "out of bounds access to Vector data");
+            XTD_DEBUG_VERIFY(e.data() >= _begin && e.data() <= _end, "out of bounds access to Vector data");
+            XTD_DEBUG_VERIFY(b < e, "Begin iterator must be smaller than the end iterator");
+            auto offset = e - b;
+            auto toMove = _end - e;
+
+            auto it = _begin + (b.data() - _begin);
+            for(; it < b.data() + toMove; ++it) {
+                xtd::memory::destroyAt(it);
+                xtd::memory::moveOrCopyTo(it, it[offset]);
+            }
+            for(; it < _end; ++it) xtd::memory::destroyAt(it);
+            _end -= offset;
+            return _begin + (b.data() - _begin);
+        }
+
+        IteratorType erase(const ConstIteratorType& i) 
+        requires (std::is_move_constructible_v<ValueType> || std::is_copy_constructible_v<ValueType>)
+        { return erase(i, i + 1); }
+
     private:
+        void reserveMore(SizeType newCap) {
+            auto s = size();
+            _begin = migrate(newCap);
+            _cap = _begin + newCap;
+            _end = _begin + s;
+        }
+
+        void fillImpl(SizeType size, const ValueType& val) {
+            _end = _begin + size;
+            for(auto it = _begin; it < _end; ++it) {
+                xtd::memory::copyTo(it, val);
+            }
+        }
+
         inline void init(PointerType ptr, SizeType size, SizeType cap) {
             _begin = ptr;
             _end = _begin + size;
@@ -327,31 +472,43 @@ namespace xtd::containers {
             return reinterpret_cast<PointerType>(_policy.alloc.allocate(size * sizeof(ValueType), alignof(ValueType)));
         }
         inline void dealloc() {
-            return _policy.alloc.deallocate(_begin, size() * sizeof(ValueType), alignof(ValueType));
+            return _policy.alloc.deallocate(_begin, capacity() * sizeof(ValueType), alignof(ValueType));
         }
         inline SizeType growSize(SizeType current, SizeType req) {
             while(current < req) current = _policy.growth.grow(current);
             return current;
         }
-        inline auto migrate(SizeType cap, SizeType s) {
-            auto newBegin = alloc(cap);
+        inline PointerType migrate(SizeType cap) {
+            PointerType newBegin = alloc(cap);
             PointerType itNew = newBegin;
             PointerType it = _begin;
             for(; it < _end; ++it, ++itNew) {
                 xtd::memory::moveOrCopyTo(itNew, *it);
                 xtd::memory::destroyAt(it);
             }
-            dealloc();
-            init(newBegin, s, cap);
-            return itNew;
+            return newBegin;
         }
 
         inline void clearData() {
             for(auto* it = _begin; it < _end; ++it) { xtd::memory::destroyAt(it); }
         }
 
-        inline void copyFrom(PointerType src, size_t size) {
-            for(PointerType it; it < _begin + size; ++it, ++src) { xtd::memory::copyTo(it, *src); }
+        inline void copyFrom(ConstPointerType src, size_t size) {
+            for(PointerType it = _begin; it < _begin + size; ++it, ++src) xtd::memory::copyTo(it, *src);
+        }
+
+        template<typename Other>
+        void copyContainer(const Other& other) {
+            auto size = other.size();
+            clearData();
+            if(size > capacity()) {
+                dealloc();
+                auto cap = growSize(capacity(), size);
+                _begin = alloc(cap);
+                _cap = _begin + cap;
+            }
+            copyFrom(other.data(), size);
+            _end = _begin + size;
         }
     };
 

@@ -13,11 +13,11 @@ namespace xtd::time {
         using ValueType     = int64_t;
         using Period        = Nano;
         using Duration      = Duration<ValueType, Period>;
-        using TimePointT    = TimePoint<SystemClock, Duration>;
+        using TimePoint     = TimePointBase<SystemClock, Duration>;
         static constexpr bool isSteady = false;
 
-        static TimePointT now() noexcept {
-            return TimePointT(Duration(detail::osRealtimeNs()));
+        static TimePoint now() noexcept {
+            return TimePoint(Duration(detail::osRealtimeNs()));
         }
 
         

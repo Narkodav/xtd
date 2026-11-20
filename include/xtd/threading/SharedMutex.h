@@ -117,7 +117,7 @@ namespace xtd::threading {
             return false;
         }
     private:
-        bool busyWaitLoop(xtd::time::SteadyClock::TimePointT deadline) noexcept {
+        bool busyWaitLoop(xtd::time::SteadyClock::TimePoint deadline) noexcept {
             while(true) {
                 xtd::threading::Thread::pause();
                 if (tryLockAndDrain()) return true;

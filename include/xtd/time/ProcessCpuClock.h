@@ -9,11 +9,11 @@ namespace xtd::time {
         using ValueType     = int64_t;
         using Period        = Nano;
         using Duration      = Duration<ValueType, Period>;
-        using TimePointT    = TimePoint<ProcessCpuClock, Duration>;
+        using TimePoint    = TimePointBase<ProcessCpuClock, Duration>;
         static constexpr bool isSteady = true;
 
-        static TimePointT now() noexcept {
-            return TimePointT(Duration(detail::osProcessCpuNs()));
+        static TimePoint now() noexcept {
+            return TimePoint(Duration(detail::osProcessCpuNs()));
         }
     };
 }

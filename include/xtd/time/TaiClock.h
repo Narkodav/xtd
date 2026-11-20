@@ -12,18 +12,18 @@ namespace xtd::time {
         using ValueType     = int64_t;
         using Period        = Nano;
         using Duration      = Duration<ValueType, Period>;
-        using TimePointT    = TimePoint<TaiClock, Duration>;
+        using TimePoint    = TimePointBase<TaiClock, Duration>;
         static constexpr bool isSteady = false;
         static constexpr int64_t taiEpochAdjustS = 378'691'210;
 
-        static TimePointT now() noexcept { return fromUtc(UtcClock::now()); }
+        static TimePoint now() noexcept { return fromUtc(UtcClock::now()); }
 
-        static UtcClock::TimePointT toUtc(const TimePointT& tp) noexcept {
-            return UtcClock::TimePointT(UtcClock::Duration(
+        static UtcClock::TimePoint toUtc(const TimePoint& tp) noexcept {
+            return UtcClock::TimePoint(UtcClock::Duration(
                 tp.timeSinceEpoch().count() - taiEpochAdjustS * 1'000'000'000));
         }
-        static TimePointT fromUtc(const UtcClock::TimePointT& tp) noexcept {
-            return TimePointT(Duration(
+        static TimePoint fromUtc(const UtcClock::TimePoint& tp) noexcept {
+            return TimePoint(Duration(
                 tp.timeSinceEpoch().count() + taiEpochAdjustS * 1'000'000'000));
         }
     };

@@ -1,5 +1,6 @@
 #pragma once
 #include <concepts>
+#include <cstddef>
 #include <stdint.h>
 #include <type_traits>
 #include <utility>
@@ -15,12 +16,12 @@ namespace xtd::containers {
     };
 
     template<typename C>
-    concept ArrayContainerType = ContiguousContainerType<C> &&  requires() {
+    concept ArrayContainerType = ContiguousContainerType<C> && requires() {
         { C::size() } -> std::convertible_to<typename C::SizeType>;
     };
 
     template<typename C>
-    concept VectorContainerType = ContiguousContainerType<C> &&  requires(C c) {
+    concept VectorContainerType = ContiguousContainerType<C> && requires(C c) {
         { c.capacity() } -> std::convertible_to<typename C::SizeType>;
     };
 
@@ -61,7 +62,10 @@ namespace xtd::containers {
     concept BidirectionalIteratorType = ForwardIteratorType<I> && BackwardIteratorType<I>;
 
     template<typename I>
-    concept RandomAccessIteratorType = BidirectionalIteratorType<I> && requires(I it, size_t val) {
+    concept RandomAccessIteratorType = BidirectionalIteratorType<I> && requires(I it, typename I::DifferenceType val) {
+        typename I::ValueType;
+        typename I::DifferenceType;
+
         { it + val } -> std::convertible_to<I>;
         { it - val } -> std::convertible_to<I>;
 
@@ -79,8 +83,8 @@ namespace xtd::containers {
     template<typename I>
     concept ContiguousIteratorType = RandomAccessIteratorType<I> && requires(I it) {
         typename I::ContiguousIteratorTag;
-        { it + it } -> std::convertible_to<I>;
-        { it - it } -> std::convertible_to<I>;
+        typename I::DifferenceType;
+        { it - it } -> std::convertible_to<typename I::DifferenceType>;
     };
 
     template <typename Node, typename T>

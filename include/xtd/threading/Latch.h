@@ -10,7 +10,6 @@
 // #endif
 
 namespace xtd::threading {
-
     // Single use semaphore, no syscalls or pauses, busy waits
     class Latch {
     private:

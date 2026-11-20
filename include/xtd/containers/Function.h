@@ -9,7 +9,7 @@
 namespace xtd::containers {
 
     // This is the std::function equivalent, convenient to use, but complete type erasure with vtable lookup can affect performance
-    // Try using Callback as an alternative if your goal is toregister a callback
+    // Try using Callback as an alternative if your goal is to register a callback
     template <typename Signature>
     class Function;
 
@@ -55,7 +55,7 @@ namespace xtd::containers {
             assignImpl(f, alloc);
         }
 
-        //Copying is explicitly disallowed because it would require hidden polymorphic allocator machinery for non trivial cases
+        //Copying is explicitly forbidden because it would require hidden polymorphic allocator machinery for non trivial cases
         Function(const Function& other) = delete;
         Function& operator=(const Function& other) = delete;
 

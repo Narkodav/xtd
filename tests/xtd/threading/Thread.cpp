@@ -38,7 +38,7 @@ class ThreadTest : public ::testing::Test {};
 
     TEST_F(ThreadTest, DefaultConstruction_JoinWaitsForCompletion) {
         xtd::threading::Thread thread;
-        xtd::time::Second<int> i;
+        //xtd::time::Second<int> i;
         xtd::threading::Latch latch;
         thread.create([&latch](){
             xtd::threading::Thread::sleep(xtd::time::Second<int>(1));
