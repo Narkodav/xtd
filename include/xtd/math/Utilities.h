@@ -9,6 +9,10 @@
 
 #include "xtd/containers/Array.h"
 
+#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
+#include <immintrin.h>
+#endif
+
 // Intrinsic like helpers
 namespace xtd::math {
     template <typename T>
@@ -117,7 +121,7 @@ namespace xtd::math {
 	template<>
 	inline std::pair<uint64_t, uint64_t> mult<uint64_t>(uint64_t a, uint64_t b) {
     // ---------------- MSVC intrinsic ----------------
-	#if defined(_MSC_VER) && !defined(__SIZEOF_INT128__)
+	#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
 		uint64_t hi;
 		uint64_t lo = _umul128(a, b, &hi);
 		return { lo, hi };
@@ -140,7 +144,7 @@ namespace xtd::math {
 	{
 		if constexpr (sizeof(T) == 8) {
 		// ---------------- MSVC intrinsics ---------------
-	#if defined(_MSC_VER) && !defined(__SIZEOF_INT128__)
+	#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
 			T res;
 			carry = _addcarry_u64(static_cast<unsigned char>(carry), a, b, &res);
 			return { res, carry };
@@ -301,7 +305,7 @@ namespace xtd::math {
 	static inline std::pair<T, T> divMod(T hi, T lo, T divisor) // returns pair where first is quotient and second is remainder
 	{
 		if constexpr (sizeof(T) == 8) {
-	#if defined(_MSC_VER) && !defined(__SIZEOF_INT128__)
+	#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
 			std::pair<T, T> res;
 			res.first = _udiv128(hi, lo, divisor, &res.second);
 			return res;

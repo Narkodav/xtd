@@ -12,7 +12,7 @@
 namespace xtd::math {
     template<size_t limbCount>
 	class BigUint : public containers::SpanFunctions<BigUint<limbCount>, uint64_t, size_t, containers::ContiguousIteratorBase<const uint64_t>, BigUintBase<BigUint<limbCount>>>  {
-		template<size_t limbCount>
+		template<size_t l>
 		friend class BigUint;
 	public:
 		using UintTag = void;
@@ -150,8 +150,8 @@ namespace xtd::math {
 		static inline constexpr SizeType byteCount() { return limbByteSize() * size(); }
 		static inline constexpr SizeType bitCount() { return limbBitSize() * size(); }
 
-		inline constexpr auto& data() noexcept { return _limbs.data(); };
-		inline constexpr const auto& data() const noexcept { return _limbs.data(); };
+		inline constexpr decltype(auto) data() noexcept { return _limbs.data(); };
+		inline constexpr decltype(auto) data() const noexcept { return _limbs.data(); };
 
         constexpr inline IteratorType begin() noexcept { return _limbs.begin(); }
         constexpr inline IteratorType end() noexcept { return _limbs.end(); }

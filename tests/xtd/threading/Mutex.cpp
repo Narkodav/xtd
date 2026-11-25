@@ -24,6 +24,13 @@ class MutexTest : public ::testing::Test {};
 // Mutex
 // ---------------------------------------------------------------------
 
+    struct NoopMutex { 
+        struct L{};
+
+        [[nodiscard]]
+        L getLock() { return {}; } 
+    };
+
     TEST_F(MutexTest, BasicFunctionality_BasicLoopIncrement) {
         constexpr uint32_t count = 1000;
         uint32_t counter = 0;
@@ -54,7 +61,7 @@ class MutexTest : public ::testing::Test {};
             for (auto& t : threads) {
                 t.create([&] {
                     for (uint32_t i = 0; i < iters; ++i) {
-                        auto lock = m.getLock();
+                        [[maybe_unused]] auto lock = m.getLock();
                         if (inside.fetch_add(1, std::memory_order_relaxed) != 0) ++violations;
                         uint64_t tmp = counter;              // split read-modify-write
                         if ((i & 31) == 0) Thread::yield();
@@ -73,7 +80,6 @@ class MutexTest : public ::testing::Test {};
     }
 
     // Test the test: a lock that does nothing MUST be caught
-    struct NoopMutex { struct L{}; L getLock() { return {}; } };
     TEST_F(MutexTest, StressTest_DetectsBrokenMutex) {
         EXPECT_GT(runExclusionStress<NoopMutex>(16, 50'000), 0u);
     }

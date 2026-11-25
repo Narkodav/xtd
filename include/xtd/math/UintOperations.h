@@ -7,6 +7,7 @@
 #include <utility>
 #include <iostream>
 
+#include "xtd/containers/StringView.h"
 #include "xtd/containers/String.h"
 #include "xtd/math/Utilities.h"
 

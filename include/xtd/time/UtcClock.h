@@ -1,11 +1,9 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/time/Duration.h"
 #include "xtd/time/TimePoint.h"
 #include "xtd/time/SystemClock.h"
-
-#include <cstdint>
-#include <limits>
-
 #include "xtd/containers/Array.h"
 
 namespace xtd::time::detail {

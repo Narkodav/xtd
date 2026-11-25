@@ -1,8 +1,8 @@
-project('xtd', 'cpp', version : '0.1.0', default_options : ['cpp_std=c++20', 'warning_level=3'])
+project('xtd', 'cpp', version : '0.1.0', default_options : ['cpp_std=c++20', 'warning_level=3', 'gtest:cpp_std=c++20'])
 
 gtest_dep = dependency('gtest', main: true, 
     fallback: ['gtest', 'gtest_main_dep'],
-    default_options: ['default_library=static'])
+    default_options: ['default_library=static', 'cpp_std=c++20'])
 
 pkg = import('pkgconfig')
 
@@ -42,6 +42,7 @@ test_sources = files(
     # 'tests/xtd/containers/Traits.cpp',
     # 'tests/xtd/containers/Array.cpp',
     'tests/xtd/containers/Vector.cpp',
+    'tests/xtd/containers/String.cpp',
     # 'tests/xtd/containers/Span.cpp',
     # 'tests/xtd/containers/Iterators.cpp',
     'tests/xtd/containers/Deque.cpp',

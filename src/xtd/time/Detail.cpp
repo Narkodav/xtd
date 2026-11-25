@@ -1,6 +1,4 @@
-#pragma once
 #include "xtd/time/Detail.h"
-
 #include "xtd/platform/Macros.h"
 
 #if defined(XTD_PLATFORM_WINDOWS)

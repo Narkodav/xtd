@@ -1,10 +1,9 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/time/Duration.h"
 #include "xtd/time/TimePoint.h"
 #include "xtd/time/UtcClock.h"
-
-#include <cstdint>
-#include <limits>
 
 namespace xtd::time {
     struct GpsClock {

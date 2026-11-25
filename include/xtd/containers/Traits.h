@@ -7,6 +7,15 @@
 
 namespace xtd::containers {
     template<typename C>
+    concept StdContiguousContainerType = requires(C c) {
+        typename C::value_type;
+        typename C::size_type;
+
+        { c.data() } -> std::convertible_to<typename C::value_type*>;
+        { c.size() } -> std::convertible_to<typename C::size_type>;
+    };
+
+    template<typename C>
     concept ContiguousContainerType = requires(C c) {
         typename C::ValueType;
         typename C::SizeType;
@@ -14,6 +23,9 @@ namespace xtd::containers {
         { c.data() } -> std::convertible_to<typename C::ValueType*>;
         { c.size() } -> std::convertible_to<typename C::SizeType>;
     };
+
+    template<typename C>
+    concept StdOrXtdContiguousContainerType = ContiguousContainerType<C> || StdContiguousContainerType<C>;
 
     template<typename C>
     concept ArrayContainerType = ContiguousContainerType<C> && requires() {

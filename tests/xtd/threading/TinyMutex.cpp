@@ -54,7 +54,7 @@ class TinyMutexTest : public ::testing::Test {};
             for (auto& t : threads) {
                 t.create([&] {
                     for (uint32_t i = 0; i < iters; ++i) {
-                        auto lock = m.getLock();
+                        [[maybe_unused]] auto lock = m.getLock();
                         if (inside.fetch_add(1, std::memory_order_relaxed) != 0) ++violations;
                         uint64_t tmp = counter;              // split read-modify-write
                         if ((i & 31) == 0) Thread::yield();

@@ -274,7 +274,7 @@ namespace xtd::containers {
             auto slot = 0;
             for(; it != srcEnd; ++slot) {
                 allocBlock(slot);
-                for(auto block = 0; block < _blockCap && it != srcEnd; ++it, ++block) {
+                for(size_t block = 0; block < _blockCap && it != srcEnd; ++it, ++block) {
                     auto srcSlot = slotIndexStatic(it, srcCap);
                     auto srcBlock = blockIndex(it);
                     xtd::memory::copyTo(_data[slot] + block, src[srcSlot][srcBlock]);

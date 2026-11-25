@@ -1,4 +1,5 @@
 #pragma once
+#include "xtd/Macros.h"
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
 #include "xtd/debug/Checks.h"
@@ -25,14 +26,14 @@ namespace xtd::memory {
 
         struct RawParts {
             PointerType data;
-            [[no_unique_address]] DeallocatorType dealloc;
+            XTD_NO_UNIQUE_ADDRESS DeallocatorType dealloc;
 
             void cleanup() { dealloc.deallocate(data); }
         };
 
     private:
         PointerType _data;
-        [[no_unique_address]] DeallocatorType _dealloc;
+        XTD_NO_UNIQUE_ADDRESS DeallocatorType _dealloc;
 
     public:
         UniquePtr() requires(std::is_default_constructible_v<DeallocatorType>) : _data(nullptr), _dealloc(DeallocatorType()) {}
@@ -163,7 +164,7 @@ namespace xtd::memory {
         struct RawParts {
             PointerType begin;
             PointerType end;
-            [[no_unique_address]] DeallocatorType dealloc;
+            XTD_NO_UNIQUE_ADDRESS DeallocatorType dealloc;
 
             void cleanup() { dealloc.deallocate(begin); }
         };
@@ -171,7 +172,7 @@ namespace xtd::memory {
     private:
         PointerType _begin;
         PointerType _end;
-        [[no_unique_address]] DeallocatorType _dealloc;
+        XTD_NO_UNIQUE_ADDRESS DeallocatorType _dealloc;
 
     public:
         UniquePtr() requires(std::is_default_constructible_v<DeallocatorType>) : _begin(nullptr), _dealloc(DeallocatorType()) {}

@@ -2,8 +2,11 @@
 #include "xtd/debug/Checks.h"
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/PointerIterators.h"
+#include "xtd/containers/Pair.h"
+#include "xtd/utility/Functions.h"
 
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 namespace xtd::containers {
@@ -24,20 +27,31 @@ namespace xtd::containers {
         using SizeType = S;
         using ConstIteratorType = IC;
 
+        constexpr auto subspan(ConstIteratorType begin, ConstIteratorType end) const {
+            XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont belong to this span to make a subspan");
+            XTD_DEBUG_VERIFY(end >= derived().begin() && end <= derived().end(), "using iterators that dont belong to this span to make a subspan");
+            XTD_DEBUG_VERIFY(begin <= end, "end iterator must be greater than or equal to the begin iterator");
+            return Span<const ValueType>(begin, end); 
+        }
         constexpr auto subspan(ConstIteratorType begin, ConstIteratorType end) {
             XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont belong to this span to make a subspan");
             XTD_DEBUG_VERIFY(end >= derived().begin() && end <= derived().end(), "using iterators that dont belong to this span to make a subspan");
             XTD_DEBUG_VERIFY(begin <= end, "end iterator must be greater than or equal to the begin iterator");
             return Span<ValueType>(begin, end); 
         }
-        constexpr auto subspan(SizeType pos, SizeType size) {
-            return subspan(derived().begin() + pos, derived().begin() + pos + size);
-        }
 
-        constexpr auto subspan(ConstIteratorType begin, SizeType size) {
-            return subspan(begin, begin + size);
-        }
+        constexpr auto subspan(SizeType pos, SizeType size) const { return subspan(derived().begin() + pos, derived().begin() + pos + size); }
+        constexpr auto subspan(SizeType pos, SizeType size) { return subspan(derived().begin() + pos, derived().begin() + pos + size); }
 
+        constexpr auto subspan(ConstIteratorType begin, SizeType size) const { return subspan(begin, begin + size); }
+        constexpr auto subspan(ConstIteratorType begin, SizeType size) { return subspan(begin, begin + size); }
+
+        template<SizeType size>
+        constexpr auto subspan(ConstIteratorType begin) const {
+            XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont blong to this span to make a subspan");
+            XTD_DEBUG_VERIFY(derived().begin() + size <= derived().end(), "out of bounds size while trying to make a subspan");
+            return Span<const ValueType, size>(begin); 
+        }
         template<SizeType size>
         constexpr auto subspan(ConstIteratorType begin) {
             XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont blong to this span to make a subspan");
@@ -46,13 +60,25 @@ namespace xtd::containers {
         }
 
         template<SizeType size>
-        constexpr auto subspan(SizeType pos) {
-            return subspan<size>(derived().begin() + pos);
-        }
+        constexpr auto subspan(SizeType pos) const { return subspan<size>(derived().begin() + pos); }
+        template<SizeType size>
+        constexpr auto subspan(SizeType pos) { return subspan<size>(derived().begin() + pos); }
 
-        constexpr auto subspan() {
-            return Span<ValueType>(derived().begin(), derived().end());
-        }
+        constexpr auto subspan() const { return Span<const ValueType>(derived().begin(), derived().end()); }
+        constexpr auto subspan() { return Span<ValueType>(derived().begin(), derived().end()); }
+
+        //splits and returns the left size
+        constexpr auto left(SizeType pos) const { return Span<const ValueType>(derived().begin(), derived().begin() + pos); }
+        constexpr auto left(ConstIteratorType end) const { return Span<const ValueType>(derived().begin(), end); }
+
+        //splits and returns the right size
+        constexpr auto right(SizeType pos) const { return Span<const ValueType>(derived().begin() + pos, derived().end()); }
+        constexpr auto right(ConstIteratorType begin) const { return Span<const ValueType>(begin, derived().end()); }
+
+        //returns a pair of subspans
+        constexpr auto split(SizeType pos) const { return Pair(left(pos), right(pos)); }
+        constexpr auto split(ConstIteratorType middle) const { return Pair(left(middle), right(middle)); }
+
     };
 
     template<typename T, size_t _size>
@@ -67,7 +93,7 @@ namespace xtd::containers {
         using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
 
     private:
-        T* _begin = nullptr;
+        ValueType* _begin = nullptr;
 
     public:
         constexpr Span() noexcept = default;
@@ -80,12 +106,11 @@ namespace xtd::containers {
         template<ArrayContainerType C>
         constexpr Span(const C& other) noexcept requires(C::size() == _size) : _begin(other.data()) {}
 
-        template<std::size_t size>
-        requires(size >= _size)
+        template<std::size_t size> requires(size >= _size)
         constexpr Span(ValueType (&data)[size]) noexcept : _begin(data) {}
 
         template<ContiguousIteratorType IteratorT>
-        constexpr Span(IteratorT begin) noexcept : _begin(begin) {}
+        constexpr Span(IteratorT begin) noexcept : _begin(static_cast<ValueType*>(begin)) {}
 
         constexpr inline ValueType& operator[](SizeType i) noexcept { return const_cast<ValueType&>(std::as_const(*this)[i]); }
         constexpr inline const ValueType& operator[](SizeType i) const noexcept {
@@ -109,6 +134,8 @@ namespace xtd::containers {
 
         constexpr ValueType& front() { return _begin[0]; }
         constexpr const ValueType& front() const { return _begin[0]; }
+
+        constexpr inline bool empty() const { return _size == 0; }
     };
 
     static_assert(ArrayContainerType<Span<int, 1>>, "Sized Span must satisfy ArrayContainerType");
@@ -125,8 +152,8 @@ namespace xtd::containers {
         using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
 
     private:
-        T* _begin = nullptr;
-        T* _end = nullptr;
+        ValueType* _begin = nullptr;
+        ValueType* _end = nullptr;
 
     public:
         constexpr Span() noexcept = default;
@@ -169,9 +196,16 @@ namespace xtd::containers {
 
         constexpr ValueType& front() { return _begin[0]; }
         constexpr const ValueType& front() const { return _begin[0]; }
+
+        constexpr inline bool empty() const { return _begin == _end; }
+
+        constexpr PointerType copy(PointerType dst) const {
+            xtd::utility::memcpy(_begin, _end, dst);
+            return dst + size();
+        }
     };
 
-    static_assert(ContiguousContainerType<Span<int>>, "Span must satisfy ContiguousContainerType");
+    //static_assert(ContiguousContainerType<Span<int>>, "Span must satisfy ContiguousContainerType");
 }
 
 

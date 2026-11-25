@@ -99,7 +99,7 @@ namespace xtd::containers {
         using AllocatorType = A;
     };
 
-	template<typename T, typename Policy, float _loadThreshold = 0.75f>
+	template<typename T, typename P, float _loadThreshold = 0.75f>
 	class SwissTable {
 		static_assert(_loadThreshold > 0 && _loadThreshold <= 1.0f, "_loadThreshold must be between 0 and 1 and cannot be exactly 0");
 		static constexpr size_t _groupSize = sizeof(xtd::simd::I8x16);
@@ -117,13 +117,14 @@ namespace xtd::containers {
         using PointerType = ValueType*;
 		using ConstPointerType = const ValueType*;
 		using BucketType = ValueType;
+		using PolicyType = P;
         
-        using HasherType = typename Policy::HasherType;
-		using ComparatorType = typename Policy::ComparatorType;
-		using AllocatorType = typename Policy::AllocatorType;
+        using HasherType = typename PolicyType::HasherType;
+		using ComparatorType = typename PolicyType::ComparatorType;
+		using AllocatorType = typename PolicyType::AllocatorType;
 
-        using Self = SwissTable<ValueType, Policy, _loadThreshold>;
-		using ConstSelf = const SwissTable<ValueType, Policy, _loadThreshold>;
+        using Self = SwissTable<ValueType, PolicyType, _loadThreshold>;
+		using ConstSelf = const SwissTable<ValueType, PolicyType, _loadThreshold>;
 
 		using IteratorType = SwissTableIteratorBase<ValueType, Self>;
 		using ConstIteratorType = SwissTableIteratorBase<ConstValueType, ConstSelf>;
@@ -300,10 +301,10 @@ namespace xtd::containers {
 
 		constexpr auto beginSlots() { return _slotsBegin; }
         constexpr auto endSlots() { return _slotsEnd; }
-        constexpr const auto beginSlots() const { return _slotsBegin; }
-        constexpr const auto endSlots() const { return _slotsEnd; }
-        constexpr const auto cbeginSlots() const { return _slotsBegin; }
-        constexpr const auto cendSlots() const { return _slotsEnd; }
+        constexpr auto beginSlots() const { return _slotsBegin; }
+        constexpr auto endSlots() const { return _slotsEnd; }
+        constexpr auto cbeginSlots() const { return _slotsBegin; }
+        constexpr auto cendSlots() const { return _slotsEnd; }
 
 		constexpr float loadFactor() const { return static_cast<float>(_size) / static_cast<float>(capacity()); }
 		constexpr float tombstoneFactor() const { return static_cast<float>(_size + _tombstoneCount) / static_cast<float>(capacity()); }

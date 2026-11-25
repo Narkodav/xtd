@@ -11,8 +11,6 @@
 !meson.build
 !CmakeLists.txt
 !CmakePresets.json
-!BuildPresets.py
-!BuildAllMeson.py
 
 # Dirs
 !src/

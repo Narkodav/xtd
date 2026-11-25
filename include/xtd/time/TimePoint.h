@@ -1,4 +1,6 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/time/Duration.h"
 
 namespace xtd::time {

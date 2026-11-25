@@ -36,7 +36,7 @@ namespace xtd::containers {
 
             XTD_NO_UNIQUE_ADDRESS AllocatorType alloc;
 
-            void cleanup() { alloc.alloc.deallocate(begin); }
+            constexpr void cleanup() { alloc.alloc.deallocate(begin); }
         };
 
     private:

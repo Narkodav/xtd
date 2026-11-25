@@ -1,6 +1,5 @@
 #pragma once
-#include <cstdint>
-
+#include "xtd/StdHeaders.h"
 #include "xtd/Macros.h"
 
 namespace xtd::time::detail {

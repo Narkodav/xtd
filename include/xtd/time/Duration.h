@@ -1,9 +1,7 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/time/Ratio.h"
-#include <compare>
-#include <cstdint>
-#include <type_traits>
-#include <limits>
 
 namespace xtd::time {
     template<typename Rep, typename Per = Ratio<1>>

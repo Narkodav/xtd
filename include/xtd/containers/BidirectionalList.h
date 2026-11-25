@@ -41,12 +41,11 @@ namespace xtd::containers {
         XTD_NO_UNIQUE_ADDRESS AllocatorType _allocator;
 
     public:
-        BidirectionalList() : _size(0) {
+        constexpr BidirectionalList() : _size(0) {
             resetSentinel();
         }
 
-        BidirectionalList(const BidirectionalList &other) : _size(0)
-        {
+        constexpr BidirectionalList(const BidirectionalList &other) : _size(0) {
             resetSentinel();
             NodeType* current = _sentinel.next();
             const NodeType* currentOther = other._sentinel.next();
@@ -54,8 +53,7 @@ namespace xtd::containers {
             _size = other._size;
         }
 
-        BidirectionalList &operator=(const BidirectionalList &other)
-        {
+        constexpr BidirectionalList &operator=(const BidirectionalList &other) {
             if (&other != this) return *this;
             
             if(other.size() > size())
@@ -89,7 +87,7 @@ namespace xtd::containers {
             return *this;
         }
 
-        BidirectionalList(BidirectionalList &&other) { 
+        constexpr BidirectionalList(BidirectionalList &&other) { 
             _sentinel.setNext(other._sentinel.next());
             _sentinel.setPrev(other._sentinel.prev());            
             other.resetSentinel();
@@ -97,8 +95,7 @@ namespace xtd::containers {
             _allocator = std::exchange(other._allocator, AllocatorType());
         };
 
-        BidirectionalList &operator=(BidirectionalList &&other)
-        {
+        constexpr BidirectionalList &operator=(BidirectionalList &&other) {
             if (this != &other)
             {
                 clear();
@@ -111,21 +108,18 @@ namespace xtd::containers {
             return *this;
         }
 
-        ~BidirectionalList()
-        {
+        constexpr ~BidirectionalList() {
             clear();
         }
 
-        void clear()
-        {
+        constexpr void clear() {
             clearOrphans(head(), getSentinel());   
             resetSentinel();
             _size = 0;
         }
 
         template <typename... Args>
-        void pushBack(Args&&... args)
-        {
+        constexpr void pushBack(Args&&... args) {
             NodeType *newNode = constructNode(std::forward<Args>(args)...);
             NodeType* tailNode = tail();
             tailNode->setNext(newNode);
@@ -136,8 +130,7 @@ namespace xtd::containers {
         }
 
         template <typename... Args>
-        void pushFront(Args&&... args)
-        {
+        constexpr void pushFront(Args&&... args) {
             NodeType *newNode = constructNode(std::forward<Args>(args)...);
             NodeType* headNode = head();
             headNode->setPrev(newNode);
@@ -147,8 +140,7 @@ namespace xtd::containers {
             ++_size;
         }
 
-        void popBack()
-        {
+        constexpr void popBack() {
             CONTAINERS_VERIFY(!empty(), "Cannot pop an empty list");
             NodeType* tailNode = tail();
             tailNode->prev()->setNext(getSentinel());
@@ -157,8 +149,7 @@ namespace xtd::containers {
             --_size;
         }
 
-        void popFront()
-        {
+        constexpr void popFront() {
             CONTAINERS_VERIFY(!empty(), "Cannot pop an empty list");
             NodeType* headNode = head();
             headNode->next()->setPrev(getSentinel());
@@ -167,8 +158,7 @@ namespace xtd::containers {
             --_size;
         }
 
-        IteratorType erase(ConstIteratorType cit)
-        {
+        constexpr IteratorType erase(ConstIteratorType cit) {
             if (cit == end()) return end();
             NodeType* node = asMutable(cit).node();
             NodeType* next = node->next();
@@ -179,8 +169,7 @@ namespace xtd::containers {
             return IteratorType(next);
         }
 
-        IteratorType erase(ConstIteratorType cbegin, ConstIteratorType cend)
-        {
+        constexpr IteratorType erase(ConstIteratorType cbegin, ConstIteratorType cend) {
             if (cbegin == cend) return IteratorType(asMutable(cend));
             NodeType* begin = asMutable(cbegin).node();
             NodeType* end = asMutable(cend).node();
@@ -191,8 +180,7 @@ namespace xtd::containers {
         }
 
         template<typename... Args>
-        IteratorType insert(ConstIteratorType cit, Args... args)
-        {            
+        constexpr IteratorType insert(ConstIteratorType cit, Args... args) {            
             NodeType* node = asMutable(cit).node();
             NodeType* newNode = constructNode(std::forward<Args>(args)...);            
             newNode->setNext(node);
@@ -203,38 +191,35 @@ namespace xtd::containers {
             return IteratorType(newNode);
         }
         
-        IteratorType insert(ConstIteratorType cit, ConstIteratorType begin, ConstIteratorType end)
-        {
+        constexpr IteratorType insert(ConstIteratorType cit, ConstIteratorType begin, ConstIteratorType end) {
             NodeType* node = asMutable(cit).node();
             NodeType* start = node->prev();
             _size += addRangeCounted(start, node, begin, end);            
             return IteratorType(start);
         }
 
-        ValueType& front() { return head()->value(); }
-        const ValueType& front() const { return head()->value(); }
+        constexpr ValueType& front() { return head()->value(); }
+        constexpr const ValueType& front() const { return head()->value(); }
 
-        ValueType& back() { return tail()->value(); }
-        const ValueType& back() const { return tail()->value(); }
+        constexpr ValueType& back() { return tail()->value(); }
+        constexpr const ValueType& back() const { return tail()->value(); }
 
-        bool empty() const { return _size == 0; }
-        SizeType size() const { return _size; }
+        constexpr bool empty() const { return _size == 0; }
+        constexpr SizeType size() const { return _size; }
 
-        IteratorType begin() { return IteratorType(head()); }
-        IteratorType end() { return IteratorType(getSentinel()); }
-        ConstIteratorType begin() const { return ConstIteratorType(head()); }
-        ConstIteratorType end() const { return ConstIteratorType(getSentinel()); }
-        ConstIteratorType cbegin() const { return begin(); }
-        ConstIteratorType cend() const { return end(); }
+        constexpr IteratorType begin() { return IteratorType(head()); }
+        constexpr IteratorType end() { return IteratorType(getSentinel()); }
+        constexpr ConstIteratorType begin() const { return ConstIteratorType(head()); }
+        constexpr ConstIteratorType end() const { return ConstIteratorType(getSentinel()); }
+        constexpr ConstIteratorType cbegin() const { return begin(); }
+        constexpr ConstIteratorType cend() const { return end(); }
 
-        inline IteratorType asMutable(ConstIteratorType it)
-		{
+        constexpr inline IteratorType asMutable(ConstIteratorType it) {
 			return IteratorType(const_cast<NodeType *>(it.node()));
 		}
 
     private:
-
-        void clearOrphans(NodeType* orphan, const NodeType* end) {
+        constexpr void clearOrphans(NodeType* orphan, const NodeType* end) {
             while(orphan != end) {
                 NodeType* next = orphan->next();
                 deleteNode(orphan);
@@ -242,7 +227,7 @@ namespace xtd::containers {
             }
         }
 
-        SizeType clearOrphansCounted(NodeType* orphan, const NodeType* end) {
+        constexpr SizeType clearOrphansCounted(NodeType* orphan, const NodeType* end) {
             SizeType count = 0;
             while(orphan != end) {
                 NodeType* next = orphan->next();
@@ -253,8 +238,7 @@ namespace xtd::containers {
             return count;
         }
 
-        void addRange(NodeType* dst, NodeType* dstEnd, const NodeType* src, const NodeType* srcEnd)
-        {
+        constexpr void addRange(NodeType* dst, NodeType* dstEnd, const NodeType* src, const NodeType* srcEnd) {
             while(src != srcEnd) {
                 NodeType* newNode = constructNode(src->value());
                 dst->setNext(newNode);
@@ -266,8 +250,7 @@ namespace xtd::containers {
             dstEnd->setPrev(dst);
         }
 
-        SizeType addRangeCounted(NodeType* dst, NodeType* dstEnd, const NodeType* src, const NodeType* srcEnd)
-        {
+        constexpr SizeType addRangeCounted(NodeType* dst, NodeType* dstEnd, const NodeType* src, const NodeType* srcEnd) {
             SizeType count = 0;
             while(src != srcEnd) {
                 NodeType* newNode = constructNode(src->value());
@@ -283,31 +266,30 @@ namespace xtd::containers {
         }
         
         template <typename... Args>
-        NodeType* constructNode(Args&&... args)
-        {
-            NodeType *newNode = _allocator.allocate();
+        constexpr NodeType* constructNode(Args&&... args) {
+            NodeType* newNode = _allocator.template allocate<NodeType>(1, alignof(NodeType));
             xtd::memory::constructAt(newNode->data(), std::forward<Args>(args)...);
             return newNode;
         }
 
-        void deleteNode(NodeType *node) {
+        constexpr void deleteNode(NodeType* node) {
             xtd::memory::destroyAt(node->data());
-            _allocator.deallocate(node);
+            _allocator.template deallocate<NodeType>(node, 1, alignof(NodeType));
         }
 
-        NodeType* getSentinel() { return static_cast<NodeType*>(&_sentinel); }
-        const NodeType* getSentinel() const { return static_cast<NodeType*>(&_sentinel); }
+        constexpr NodeType* getSentinel() { return static_cast<NodeType*>(&_sentinel); }
+        constexpr const NodeType* getSentinel() const { return static_cast<NodeType*>(&_sentinel); }
 
-        void resetSentinel() {
+        constexpr void resetSentinel() {
             _sentinel.setNext(getSentinel());
             _sentinel.setPrev(getSentinel());
         }
 
-        NodeType* tail() { return static_cast<NodeType*>(_sentinel.prev()); } //prev of sentinel is tail
-        const NodeType* tail() const { return static_cast<NodeType*>(_sentinel.prev()); }
+        constexpr NodeType* tail() { return static_cast<NodeType*>(_sentinel.prev()); } //prev of sentinel is tail
+        constexpr const NodeType* tail() const { return static_cast<NodeType*>(_sentinel.prev()); }
 
-        NodeType* head() { return static_cast<NodeType*>(_sentinel.next()); } //next of sentinel is head
-        const NodeType* head() const { return static_cast<NodeType*>(_sentinel.next()); }
+        constexpr NodeType* head() { return static_cast<NodeType*>(_sentinel.next()); } //next of sentinel is head
+        constexpr const NodeType* head() const { return static_cast<NodeType*>(_sentinel.next()); }
     };
 
 }

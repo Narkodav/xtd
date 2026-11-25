@@ -4,7 +4,7 @@
 #include <thread>
 
 #include "xtd/Macros.h"
-#include "xtd/Platform/Macros.h"
+#include "xtd/platform/Macros.h"
 #include "xtd/time/Duration.h"
 
 namespace xtd::threading {

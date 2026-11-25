@@ -1,5 +1,5 @@
 #pragma once
-#include <concepts>
+#include "xtd/StdHeaders.h"
 
 // A wrapper around std concepts and traits
 namespace xtd::concepts {
