@@ -52,7 +52,7 @@ struct StdStringHash {
 template<typename Key, typename Hasher = CustomHash>
 struct TestPolicy {
     using HasherType = Hasher;
-    using ComparatorType = xtd::containers::DefaultComparator<Key>;
+    using ComparatorType = xtd::containers::DefaultEqualComparator<Key>;
     using AllocatorType = xtd::allocators::AllocatorNew;
     using GrowthType = xtd::containers::GrowthPowerOfTwo;
 };

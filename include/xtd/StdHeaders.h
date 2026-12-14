@@ -1,6 +1,7 @@
 // This is all the std headers the library uses
 
 #pragma once
+#include <codecvt>
 #include <stddef.h>
 #include <stdint.h>
 #include <limits.h>
@@ -18,3 +19,8 @@
 #include <utility>
 #include <stdexcept>
 #include <bit>
+#include <cmath>
+
+// Checks, the code is unusable if some of these are not true, generally means that the library is for x86_64 desktop platforms
+// The xtd library is generally meant for PC desktop platforms, using it anywhere else unless explicitly specified may or may not work
+static_assert(CHAR_BIT == 8, "xtd does not support platforms where bytes are not 8 bits");

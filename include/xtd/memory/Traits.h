@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "xtd/Macros.h"
 #include "xtd/allocators/Traits.h"
 
 namespace xtd::memory {
@@ -133,8 +134,8 @@ namespace xtd::memory {
         using Self = ControlBlock<ValueType, ControlBlockCounterType, DataDeallocatorType, ControlBlockDeallocatorType>;
     private:
         ControlBlockCounterType _counter;
-        [[no_unique_address]] DataDeallocatorType _dataDealloc;
-        [[no_unique_address]] ControlBlockDeallocatorType _controlDealloc;
+        XTD_NO_UNIQUE_ADDRESS DataDeallocatorType _dataDealloc;
+        XTD_NO_UNIQUE_ADDRESS ControlBlockDeallocatorType _controlDealloc;
 
     public:
         template<typename... Args>
@@ -164,8 +165,8 @@ namespace xtd::memory {
         static constexpr size_t _offset = sizeof(ArrayControlBlock);
     private:
         ControlBlockCounterType _counter;
-        [[no_unique_address]] DataDeallocatorType _dataDealloc;
-        [[no_unique_address]] ControlBlockDeallocatorType _controlDealloc;
+        XTD_NO_UNIQUE_ADDRESS DataDeallocatorType _dataDealloc;
+        XTD_NO_UNIQUE_ADDRESS ControlBlockDeallocatorType _controlDealloc;
 
     public:
         ArrayControlBlock(DataDeallocatorType&& dataDealloc, ControlBlockDeallocatorType&& controlDealloc) 

@@ -182,8 +182,17 @@ namespace xtd::utility {
         return find(strBegin, strEnd, val) != strEnd;
     }
 
-    template<typename T> constexpr decltype(auto) max(const T& l, const T& r) noexcept { return l > r ? l : r; }
-    template<typename T> constexpr decltype(auto) min(const T& l, const T& r) noexcept { return l < r ? l : r; }
+    template<typename T> constexpr decltype(auto) max(const T& v) noexcept { return v; }
+    template<typename T> constexpr decltype(auto) min(const T& v) noexcept { return v; }
+
+    template<typename T, typename... Rest> constexpr decltype(auto) max(const T& l, const Rest&... rest) noexcept requires(sizeof...(Rest) > 0) { 
+        const auto& r = max(rest...);
+        return l > r ? l : r; 
+    }
+    template<typename T, typename... Rest> constexpr decltype(auto) min(const T& l, const Rest&... rest) noexcept requires(sizeof...(Rest) > 0) { 
+        const auto& r = min(rest...);
+        return l < r ? l : r; 
+    }
 
     template<std::integral T>
     constexpr T alignPowerOf2(T numberToAlign, T alignment) noexcept {
@@ -331,4 +340,244 @@ namespace xtd::utility {
         if constexpr (std::is_assignable_v<Dst, Src&&>) { return dst = std::move(src); }
         else if constexpr (std::is_assignable_v<Dst, const Src&>) { return dst = src; }
     }
+
+    namespace detail {
+
+    inline constexpr long double ln2Inv   = 1.442695040888963407359924681001892137L; // 1/ln(2)
+    inline constexpr long double log10_2   = 0.301029995663981195213738894724493027L; // log10(2)
+    inline constexpr long double log10_e   = 0.434294481903251827651128918916605082L; // log10(e)
+    inline constexpr long double sqrt2     = 1.414213562373095048801688724209698079L;
+    inline constexpr long double sqrtHalf = 0.707106781186547524400844362104849039L;
+
+    // Table of 2^(2^i), built only while it stays finite (constant evaluation
+    // rejects overflow to infinity, so we must never compute it).
+    struct pow2Table {
+        static constexpr int maxLevels = 15;
+        long double p[maxLevels]{};
+        int n = 0;
+
+        constexpr pow2Table() {
+            long double v = 2.0L;
+            p[n++] = v;
+            while (n < maxLevels && v <= std::numeric_limits<long double>::max() / v) {
+                v *= v;
+                p[n++] = v;
+            }
+        }
+    };
+
+    // For finite x > 0, returns m in [sqrt(1/2), sqrt(2)) and sets e so that x == m * 2^e.
+    // Only multiplies/divides by powers of two, so it's exact.
+    constexpr long double reduce(long double x, int& e) {
+        constexpr pow2Table t{};
+        e = 0;
+        if (x >= 1.0L) {
+            for (int i = t.n - 1; i >= 0; --i)
+                while (x >= t.p[i]) { x /= t.p[i]; e += 1 << i; }      // x -> [1, 2)
+        } else {
+            for (int i = t.n - 1; i >= 0; --i)
+                while (x * t.p[i] < 1.0L) { x *= t.p[i]; e -= 1 << i; } // x -> [1/2, 1)
+        }
+        if (x > sqrt2)           { x *= 0.5L; ++e; }
+        else if (x < sqrtHalf)  { x *= 2.0L; --e; }
+        return x;
+    }
+
+    // ln(m) = 2 * atanh(s), s = (m-1)/(m+1), |s| <= 0.1716
+    constexpr long double lnNearOne(long double m) {
+        const long double s  = (m - 1) / (m + 1);
+        const long double s2 = s * s;
+        long double term = s;
+        long double sum  = s;
+        for (int k = 3; k < 200; k += 2) {
+            term *= s2;
+            const long double add = term / k;
+            sum += add;
+            const long double a = add < 0 ? -add : add;
+            const long double b = sum < 0 ? -sum : sum;
+            if (a <= std::numeric_limits<long double>::epsilon() * b) break;
+        }
+        return 2 * sum;
+    }
+
+    // Handles NaN, negative, zero, +inf. Returns true if `out` was set.
+    template <typename R>
+    constexpr bool specialCases(R x, R& out) {
+        if (x != x)                                  { out = x; return true; }
+        if (x < 0)                                   { out = std::numeric_limits<R>::quiet_NaN(); return true; }
+        if (x == 0)                                  { out = -std::numeric_limits<R>::infinity(); return true; }
+        if (x == std::numeric_limits<R>::infinity()) { out = x; return true; }
+        return false;
+    }
+
+    template <typename T>
+    using floatResultT = std::conditional_t<std::is_floating_point_v<T>, T, double>;
+
+    } // namespace detail
+
+    template <typename T>
+    constexpr detail::floatResultT<T> log2(T x) {
+        if (std::is_constant_evaluated()) {
+            static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
+            using R = detail::floatResultT<T>;
+            R v = static_cast<R>(x), out{};
+            if (detail::specialCases(v, out)) return out;
+
+            int e = 0;
+            const long double m = detail::reduce(static_cast<long double>(v), e);
+            return static_cast<R>(e + detail::lnNearOne(m) * detail::ln2Inv);
+        }else {
+            return std::log2(x);
+        }
+    }
+
+    template <typename T>
+    constexpr detail::floatResultT<T> log10(T x) {
+        if (std::is_constant_evaluated()) {
+            static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
+            using R = detail::floatResultT<T>;
+            R v = static_cast<R>(x), out{};
+            if (detail::specialCases(v, out)) return out;
+
+            int e = 0;
+            const long double m = detail::reduce(static_cast<long double>(v), e);
+            return static_cast<R>(e * detail::log10_2 + detail::lnNearOne(m) * detail::log10_e);
+        } else {
+            return std::log10(x);
+        }
+    }
+
+    namespace detail {
+
+    // 2^(digits-1): at or above this magnitude every finite value is already an integer.
+    template <typename R>
+    constexpr R integerThreshold() {
+        R v = 1;
+        for (int i = 0; i < std::numeric_limits<R>::digits - 1; ++i) v *= 2;
+        return v;
+    }
+
+    } // namespace detail
+
+    template <typename T>
+    constexpr detail::floatResultT<T> floor(T x) {
+        if (std::is_constant_evaluated()) {
+            static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
+            using R = detail::floatResultT<T>;
+
+            const R v = static_cast<R>(x);
+            if (v != v) return v;                                   // NaN
+
+            constexpr R limit = detail::integerThreshold<R>();
+            const R a = v < 0 ? -v : v;
+            if (a == 0 || a >= limit) return v;                     // ±0, already integral, ±inf
+
+            // Truncate |v| using only exact power-of-two arithmetic (a < 2^(digits-1)).
+            R p = 1;
+            while (p * 2 <= a) p *= 2;                              // largest power of two <= a (or 1)
+            R t = 0;
+            for (; p >= 1; p /= 2)
+                if (t + p <= a) t += p;                             // t = trunc(a)
+
+            if (v > 0) return t;
+            return (t == a) ? -t : -t - 1;                          // negative: round toward -inf
+        } else {
+            return std::floor(x);
+        }
+    }
+
+    // Parses an integer until a non digit character is encountered
+    // template <std::integral T, typename CharT>
+    // constexpr T stringToInt(const CharT* str, T base, size_t& consumed) {
+    //     consumed = 0;
+    //     T val = T();
+    //     if constexpr(std::is_signed_v<T>) {
+    //         if(*str == CharT('-')) {
+    //             ++str;
+    //             ++consumed;
+    //             while(*str >= CharT('0') && *str <= CharT('9')) {
+    //                 val *= 10;
+    //                 val -= *str - CharT('0');
+    //                 ++str;
+    //                 ++consumed;
+    //             }
+    //             return val;
+    //         } else if (*str == CharT('+')) {
+    //             ++str;
+    //             ++consumed;
+    //         }
+    //     }
+    //     while(*str >= CharT('0') && *str <= CharT('9')) {
+    //         val *= 10;
+    //         val += *str - CharT('0');
+    //         ++str;
+    //         ++consumed;
+    //     }
+    //     return val;
+    // }
+
+    // template <std::integral T>
+    // constexpr T stringToInt(const char* str) {
+    //     size_t consumed;
+    //     return stringToInt<T>(str, consumed);
+    // }
+
+    // Indexed form: f.template operator()<I>(args...)
+    template<size_t I, typename F, typename... Args> requires requires(F& f, Args&&... a) { f.template operator()<I>(std::forward<Args>(a)...); }
+    constexpr decltype(auto) invokeStep(F& f, Args&&... args) noexcept(noexcept(f.template operator()<I>(std::forward<Args>(args)...))) {
+        return f.template operator()<I>(std::forward<Args>(args)...);
+    }
+    // Plain form: f(args...)
+    template<size_t I, typename F, typename... Args> requires (!requires(F& f, Args&&... a) { f.template operator()<I>(std::forward<Args>(a)...); })
+    constexpr decltype(auto) invokeStep(F& f, Args&&... args) noexcept(noexcept(f(std::forward<Args>(args)...))) { return f(std::forward<Args>(args)...); }
+
+    template<size_t I, typename F, typename... Tuples>
+    constexpr decltype(auto) invokeAt(F& f, Tuples&&... tuples) noexcept(noexcept(invokeStep<I>(f, std::forward<Tuples>(tuples).template get<I>()...))) {
+        return invokeStep<I>(f, std::forward<Tuples>(tuples).template get<I>()...);
+    }
+
+    template<size_t I, typename F, typename... Tuples>
+    static constexpr bool nothrowCall = [] {
+        using Result = decltype(invokeAt<I>(std::declval<F&>(), std::declval<Tuples>()...));
+        constexpr bool callIsNothrow = noexcept(invokeAt<I>(std::declval<F&>(), std::declval<Tuples>()...));
+
+        if constexpr (std::is_void_v<Result>) return callIsNothrow;
+        else return callIsNothrow && noexcept(static_cast<bool>(std::declval<Result>()));
+    }();
+
+    template<size_t begin, size_t end, typename F, typename... Tuples>
+    static constexpr bool nothrowApply =
+        []<size_t... Is>(std::index_sequence<Is...>) {
+            return (nothrowCall<begin + Is, F, Tuples...> && ...);
+        }(std::make_index_sequence<end - begin>{});
+
+    template<size_t begin, size_t end, typename F, typename... Tuples> requires ((end >= begin) && (xtd::utility::min(std::remove_cvref_t<Tuples>::size()...) >= end))
+    constexpr bool apply(F&& f, Tuples&&... tuples) noexcept(nothrowApply<begin, end, F, Tuples...>) {
+        auto call = [&]<size_t I>() -> bool {
+            using R = decltype(invokeAt<I>(f, std::forward<Tuples>(tuples)...));
+            if constexpr (std::is_void_v<R>) {
+                invokeAt<I>(f, std::forward<Tuples>(tuples)...);
+                return true;
+            } else {
+                return static_cast<bool>(invokeAt<I>(f, std::forward<Tuples>(tuples)...));
+            }
+        };
+        return [&]<size_t... Is>(std::index_sequence<Is...>) {
+            return (call.template operator()<begin + Is>() && ...);
+        }(std::make_index_sequence<end - begin>{});
+    }
+
+    template<size_t begin, typename F, typename... Tuples> requires ((xtd::utility::min(std::remove_cvref_t<Tuples>::size()...) >= begin) && 
+        xtd::utility::min(std::remove_cvref_t<Tuples>::size()...))
+    constexpr bool apply(F&& f, Tuples&&... tuples) noexcept(nothrowApply<begin, xtd::utility::min(std::remove_cvref_t<Tuples>::size()...), F, Tuples...>) {
+        return apply<begin, xtd::utility::min(std::remove_cvref_t<Tuples>::size()...)>(std::forward<F>(f), std::forward<Tuples>(tuples)...);
+    }
+    template<typename F, typename... Tuples>
+    constexpr bool apply(F&& f, Tuples&&... tuples) noexcept(nothrowApply<0, xtd::utility::min(std::remove_cvref_t<Tuples>::size()...), F, Tuples...>) {
+        return apply<0, xtd::utility::min(std::remove_cvref_t<Tuples>::size()...)>(std::forward<F>(f), std::forward<Tuples>(tuples)...);
+    }
+
+    // No need to reimplement, standard is constexpr
+    template<typename T>
+    constexpr size_t bitWidth(T v) { return std::bit_width(v); }
 }

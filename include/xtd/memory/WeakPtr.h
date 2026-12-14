@@ -132,19 +132,20 @@ namespace xtd::memory {
     };
 
     template<typename T, xtd::allocators::DeallocatorT D, ControlBlockCounterT C>
-    class WeakPtr<T[], D, C> : public xtd::containers::SpanFunctions<WeakPtr<T[], D, C>, T, size_t, xtd::containers::ContiguousIteratorBase<const T>>  {
+    class WeakPtr<T[], D, C> : public xtd::containers::SpanFunctions<WeakPtr<T[], D, C>, T, size_t, T*, const T*>  {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
+        using ConstPointerType = const ValueType*;
         using DeallocatorType = D;
         using AllocatorType = typename DeallocatorType::Allocator;
         using ControlBlockType = ArrayControlBlock<ValueType, C, DeallocatorType>;
         using ControlBlockPointerType = ControlBlockType*;
         using Self = WeakPtr<ValueType[], DeallocatorType, C>;
 
-        using IteratorType = xtd::containers::ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = xtd::containers::ContiguousIteratorBase<const ValueType>;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
 
     private:
         ControlBlockPointerType _cb;

@@ -25,7 +25,25 @@ namespace xtd::containers {
     };
 
     template<typename C>
-    concept StdOrXtdContiguousContainerType = ContiguousContainerType<C> || StdContiguousContainerType<C>;
+    concept StdContiguousViewContainerType = requires(const C c) {
+        typename C::value_type;
+        typename C::size_type;
+
+        { c.data() } -> std::convertible_to<const typename C::value_type*>;
+        { c.size() } -> std::convertible_to<typename C::size_type>;
+    };
+
+    template<typename C>
+    concept ContiguousViewContainerType = requires(const C c) {
+        typename C::ValueType;
+        typename C::SizeType;
+
+        { c.data() } -> std::convertible_to<const typename C::ValueType*>;
+        { c.size() } -> std::convertible_to<typename C::SizeType>;
+    };
+
+    template<typename C>
+    concept StdOrXtdContiguousViewContainerType = ContiguousViewContainerType<C> || StdContiguousViewContainerType<C>;
 
     template<typename C>
     concept ArrayContainerType = ContiguousContainerType<C> && requires() {
@@ -93,11 +111,11 @@ namespace xtd::containers {
     };
 
     template<typename I>
-    concept ContiguousIteratorType = RandomAccessIteratorType<I> && requires(I it) {
+    concept ContiguousIteratorType = (RandomAccessIteratorType<I> && requires(I it) {
         typename I::ContiguousIteratorTag;
         typename I::DifferenceType;
         { it - it } -> std::convertible_to<typename I::DifferenceType>;
-    };
+    }) || std::is_pointer_v<I>;
 
     template <typename Node, typename T>
     concept ListDataNodeType = requires(Node& node) {
@@ -131,7 +149,11 @@ namespace xtd::containers {
     };
 
     template<typename T>
-    struct DefaultComparator { bool operator()(const T& l, const T& r) const { return l == r; } };
+    struct DefaultLessComparator { bool operator()(const T& l, const T& r) const { return l < r; } };
+    template<typename T>
+    struct DefaultMoreComparator { bool operator()(const T& l, const T& r) const { return l > r; } };
+    template<typename T>
+    struct DefaultEqualComparator { bool operator()(const T& l, const T& r) const { return l == r; } };
 
     struct GrowthPowerOfTwo {
         inline size_t grow(size_t cap) const noexcept {

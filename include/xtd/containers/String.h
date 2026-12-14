@@ -1,4 +1,6 @@
 #pragma once
+#include "xtd/utility/Traits.h"
+
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
 #include "xtd/debug/Checks.h"
@@ -9,27 +11,14 @@
 #include "xtd/memory/Lifetime.h"
 #include "xtd/Macros.h"
 #include "xtd/utility/Functions.h"
-
-#include <concepts>
-#include <cstring>
-#include <initializer_list>
-#include <stdexcept>
-#include <type_traits>
-#include <utility>
+#include "xtd/utility/Traits.h"
 
 namespace xtd::containers {
-    template <typename T>
-    concept Character =
-        std::same_as<T, char>     || std::same_as<T, int8_t>   || std::same_as<T, uint8_t> ||
-        std::same_as<T, wchar_t>  || std::same_as<T, char8_t>  ||
-        std::same_as<T, char16_t> || std::same_as<T, char32_t>;
-
     namespace detail {
         // Copies [src, src + n) to dst, returns the end of the written range.
         template<typename T>
         constexpr T* copyRange(const T* src, size_t n, T* dst) {
-            xtd::utility::memcpy(reinterpret_cast<const std::byte*>(src), 
-            reinterpret_cast<const std::byte*>(src + n), reinterpret_cast<std::byte*>(dst));
+            xtd::utility::memcpy(src, src + n, dst);
             return dst + n;
         }
     }
@@ -51,7 +40,7 @@ namespace xtd::containers {
     template<typename CharT>
     struct ConcatLeaf;
 
-    template<Character CharT>
+    template<xtd::utility::Character CharT>
     struct ConcatLeaf<CharT> : StringExprTag {
         using ValueType = std::remove_const_t<CharT>;
         ValueType d;
@@ -82,7 +71,7 @@ namespace xtd::containers {
         constexpr ValueType* copy(ValueType* dst) const { return detail::copyRange(d, size(), dst); }
     };
 
-    template<ContiguousContainerType Str>
+    template<ContiguousViewContainerType Str>
     struct ConcatLeaf<Str> : StringExprTag {
         using ValueType = Str::ValueType;
         const Str& str;
@@ -92,7 +81,7 @@ namespace xtd::containers {
         constexpr ValueType* copy(ValueType* dst) const { return detail::copyRange(data(), size(), dst); }
     };
 
-    template<StdContiguousContainerType Str>
+    template<StdContiguousViewContainerType Str>
     struct ConcatLeaf<Str> : StringExprTag {
         using ValueType = Str::value_type;
         const Str& str;
@@ -117,15 +106,14 @@ namespace xtd::containers {
     namespace detail {
         template<typename T>
         concept StringLikeImpl =
-            std::is_array_v<T> || std::is_pointer_v<T> || std::derived_from<T, StringExprTag> ||
-            StdOrXtdContiguousContainerType<T> || Character<T>;
+            std::is_array_v<T> || std::is_pointer_v<T> || std::derived_from<T, StringExprTag> || xtd::utility::Character<T>;
     }
 
     template<typename T>
     concept StringLike = detail::StringLikeImpl<std::remove_reference_t<T>>;
 
     // ---------------------------------------------------------------- policy
-    template<xtd::allocators::AllocatorT A, GrowthStrategyT G>
+    template<xtd::allocators::AllocatorT A = xtd::allocators::AllocatorNew, GrowthStrategyT G = GrowthPowerOfTwo>
     struct StringPolicy {
         using Alloc = A;
         using Growth = G;
@@ -138,8 +126,9 @@ namespace xtd::containers {
     };
 
     // ---------------------------------------------------------------- string
-    template<typename T, T _terminator = 0, typename P = StringPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
-    class StringBase : public SpanFunctions<StringBase<T, _terminator, P>, T, size_t, ContiguousIteratorBase<const T>, StringExprTag> {
+    template<typename T, T _terminator = T(), typename P = StringPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
+    class StringBase : public SpanFunctionsFull<StringBase<T, _terminator, P>, T, size_t, T*, const T*, 
+        StringFunctions<StringBase<T, _terminator, P>, T, size_t, const T*, StringExprTag>> {
     public:
         using ValueType = T;
         using SizeType = size_t;
@@ -149,11 +138,12 @@ namespace xtd::containers {
 
         using AllocatorType = typename PolicyType::Alloc;
         using GrowthType = typename PolicyType::Growth;
-        using IteratorType = ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = ContiguousIteratorBase<const ValueType>;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
 
         using Self = StringBase<ValueType, _terminator, PolicyType>;
-        using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
+        using Base = SpanFunctionsFull<Self, ValueType, SizeType, IteratorType, ConstIteratorType, 
+            StringFunctions<Self, ValueType, SizeType, ConstIteratorType, StringExprTag>>;
 
         using StringBaseTag = void;
 
@@ -213,12 +203,12 @@ namespace xtd::containers {
 
         template<StringLike U>
         constexpr StringBase(U&& arr) requires(std::is_default_constructible_v<Policy>) : _policy() {
-            initFrom(Leaf<U>(arr));
+            initFrom(Leaf<std::remove_cvref_t<U>>(std::forward<U>(arr)));
         }
 
         template<StringLike U>
         constexpr explicit StringBase(Policy&& policy, U&& arr) : _policy(std::move(policy)) {
-            initFrom(Leaf<U>(arr));
+            initFrom(Leaf<std::remove_cvref_t<U>>(std::forward<U>(arr)));
         }
 
         constexpr StringBase(SizeType size, ValueType val = ValueType()) requires(std::is_default_constructible_v<Policy>) : _policy() {
@@ -354,7 +344,7 @@ namespace xtd::containers {
 
         template<StringLike U>
         constexpr StringBase& append(U&& exp) {
-            Leaf<U> wrap(exp);
+            Leaf<std::remove_cvref_t<U>> wrap(std::forward<U>(exp));
             auto oldSize = size();
             auto s = wrap.size() + oldSize;
             if(s > capacity()) relocate(growSize(capacity(), s));
@@ -375,7 +365,7 @@ namespace xtd::containers {
         // explicit copy
         template<StringLike U>
         constexpr StringBase& assign(U&& exp) {
-            Leaf<U> wrap(exp);
+            Leaf<std::remove_cvref_t<U>> wrap(std::forward<U>(exp));
             prepareOverwrite(wrap.size());
             _end = wrap.copy(_begin);
             *_end = _terminator;
@@ -393,14 +383,14 @@ namespace xtd::containers {
         constexpr IteratorType erase(const ConstIteratorType& b, const ConstIteratorType& e) 
         requires (std::is_move_constructible_v<ValueType> || std::is_copy_constructible_v<ValueType>)
         {
-            XTD_DEBUG_VERIFY(b.data() >= _begin && b.data() <= _end, "out of bounds access to Vector data");
-            XTD_DEBUG_VERIFY(e.data() >= _begin && e.data() <= _end, "out of bounds access to Vector data");
+            XTD_DEBUG_VERIFY(b >= _begin && b <= _end, "out of bounds access to Vector data");
+            XTD_DEBUG_VERIFY(e >= _begin && e <= _end, "out of bounds access to Vector data");
             XTD_DEBUG_VERIFY(b < e, "Begin iterator must be smaller than the end iterator");
             auto offset = e - b;
             auto toMove = _end - e;
 
-            auto be = _begin + (b.data() - _begin); // remove const, this will optimize to a noop
-            auto en = _begin + (e.data() - _begin);
+            auto be = _begin + (b - _begin); // remove const, this will optimize to a noop
+            auto en = _begin + (e - _begin);
 
             xtd::utility::memmove(en, en + toMove, be);
             _end -= offset;
@@ -411,46 +401,6 @@ namespace xtd::containers {
         constexpr IteratorType erase(const ConstIteratorType& i) 
         requires (std::is_move_constructible_v<ValueType> || std::is_copy_constructible_v<ValueType>)
         { return erase(i, i + 1); }
-
-        constexpr ConstIteratorType find(ValueType letter, SizeType offset = 0) const noexcept { 
-            return xtd::utility::find(_begin + offset, _end, letter);
-        }
-
-        constexpr ConstIteratorType find(StringViewBase<ValueType> substr, SizeType offset = 0) const noexcept {
-            return xtd::utility::find(_begin + offset, _end, substr.begin(), substr.end());
-        }
-
-        constexpr ConstIteratorType rfind(ValueType letter, SizeType offset = 0) const noexcept { 
-            return xtd::utility::rfind(_begin, _end - offset, letter);
-        }
-
-        constexpr ConstIteratorType rfind(StringViewBase<ValueType> substr, SizeType offset = 0) const noexcept {
-            return xtd::utility::rfind(_begin, _end - offset, substr.begin(), substr.end());
-        }
-
-        constexpr ConstIteratorType findFirstOf(StringViewBase<ValueType> substr, SizeType offset = 0) const noexcept {
-            return xtd::utility::findFirstOf(_begin + offset, _end, substr.begin(), substr.end());
-        }
-
-        constexpr ConstIteratorType findLastOf(StringViewBase<ValueType> substr, SizeType offset = 0) const noexcept {
-            return xtd::utility::findLastOf(_begin, _end - offset, substr.begin(), substr.end());
-        }
-
-        constexpr bool startsWith(StringViewBase<ValueType> substr) const noexcept {
-            return xtd::utility::startsWith(_begin, substr.begin(), substr.end());
-        }
-
-        constexpr bool endsWith(StringViewBase<ValueType> substr) const noexcept {
-            return xtd::utility::endsWith(_end, substr.begin(), substr.end());
-        }
-
-        constexpr bool contains(StringViewBase<ValueType> substr, SizeType offset = 0) const noexcept {
-            return xtd::utility::contains(_begin + offset, _end, substr.begin(), substr.end());
-        }
-
-        constexpr bool contains(ValueType letter, SizeType offset = 0) const noexcept {
-            return xtd::utility::contains(_begin + offset, _end, letter);
-        }
 
         // ------------------------------------------------ iterators / observers
         constexpr IteratorType begin() noexcept { return IteratorType(_begin); }
@@ -468,17 +418,8 @@ namespace xtd::containers {
         constexpr ConstPointerType cStr() const noexcept { return _begin; }
         constexpr bool empty() const noexcept { return _end == _begin; }
 
-        constexpr AllocatorType& allocator() noexcept { return _policy.alloc; }
-        constexpr const AllocatorType& allocator() const noexcept { return _policy.alloc; }
-        constexpr GrowthType& growth() noexcept { return _policy.growth; }
-        constexpr const GrowthType& growth() const noexcept { return _policy.growth; }
-
-        constexpr auto substr(ConstIteratorType begin, ConstIteratorType end) const { return StringViewBase<T>(this->subspan(begin, end)); }
-        constexpr auto substr(SizeType pos, SizeType size) const { return StringViewBase<T>(this->subspan(pos, size)); }
-        constexpr auto substr(ConstIteratorType begin, SizeType size) const { return StringViewBase<T>(this->subspan(begin, size)); }
-        constexpr auto substr(SizeType pos) const { return StringViewBase<T>(this->subspan(pos, size() - pos)); }
-        constexpr auto substr(ConstIteratorType begin) const { return StringViewBase<T>(this->subspan(begin, end())); }
-        constexpr auto substr() const { return StringViewBase<T>(this->subspan()); }
+        constexpr Policy& policy() { return _policy; }
+        constexpr const Policy& policy() const { return _policy; }
 
         constexpr int compare(StringViewBase<ValueType> str) const noexcept {
             using U = std::conditional_t<sizeof(T) == 1, unsigned char, T>; // byte types: compare as unsigned like strcmp
@@ -497,6 +438,20 @@ namespace xtd::containers {
                 }
             }
             return (sizeL > sizeR) - (sizeL < sizeR);
+        }
+
+        // Removes count chars from the end
+        constexpr void removeSuffix(SizeType count) {
+            XTD_DEBUG_VERIFY(count <= size(), "Cannot remove suffix bugger than StringBase size");
+            _end -= count;
+            *_end = _terminator;
+        }
+
+        // Makes the it a new end
+        constexpr void removeSuffix(IteratorType it) {
+            XTD_DEBUG_VERIFY(it <= end() && it >= begin(), "Iterator doesn't belong to this String");
+            _end = it;
+            *_end = _terminator;
         }
 
     private:
@@ -569,7 +524,7 @@ namespace xtd::containers {
         return Concat<Leaf<L>, Leaf<R>>(Leaf<L>(l), Leaf<R>(r));
     }
 
-    using ASCIIString = StringBase<char>;
+    using String = StringBase<char>;
 
     // This is UTF, width is platform dependent - UTF16 on windows and UTF8 in POSIX
     // Platform APIS generally expect this format
@@ -579,6 +534,4 @@ namespace xtd::containers {
     using String8 = StringBase<char8_t>;
     using String16 = StringBase<char16_t>;
     using String32 = StringBase<char32_t>;
-
-    using String = String8; // UTF8 is the default
 }

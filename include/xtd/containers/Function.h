@@ -1,8 +1,7 @@
 #pragma once
-#include <memory>
-#include <type_traits>
-#include <utility>
+#include "xtd/StdHeaders.h"
 
+#include "xtd/Macros.h"
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
 
@@ -26,7 +25,7 @@ namespace xtd::containers {
         template <typename F, xtd::allocators::TypedDeallocatorT D = xtd::allocators::TypedDeallocatorNew>
         struct CallableImpl final : Callable {
             F _f;
-            [[no_unique_address]] D _dealloc;
+            XTD_NO_UNIQUE_ADDRESS D _dealloc;
 
             CallableImpl() = default;
     

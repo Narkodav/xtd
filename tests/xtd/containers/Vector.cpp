@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "xtd/containers/Vector.h"
+#include "xtd/containers/Span.h"
 
 namespace {
 

@@ -94,10 +94,10 @@ namespace xtd::containers {
 
 
     template<typename T>
-    using DefaultRobinHoodPolicy = RobinHoodPolicy<xtd::hash::Hash<T>, DefaultComparator<T>, xtd::allocators::AllocatorNew, GrowthPowerOfTwo>;
+    using DefaultRobinHoodPolicy = RobinHoodPolicy<xtd::hash::Hash<T>, DefaultEqualComparator<T>, xtd::allocators::AllocatorNew, GrowthPowerOfTwo>;
 
     template<typename T>
-    using DefaultSwissTablePolicy = SwissTablePolicy<xtd::hash::Hash<T>, DefaultComparator<T>, xtd::allocators::AllocatorNew>;
+    using DefaultSwissTablePolicy = SwissTablePolicy<xtd::hash::Hash<T>, DefaultEqualComparator<T>, xtd::allocators::AllocatorNew>;
 
     template<typename T, typename Policy = DefaultSwissTablePolicy<T>>
     using SwissUnorderedSet = UnorderedSetImpl<SwissTable<T, Policy>>;

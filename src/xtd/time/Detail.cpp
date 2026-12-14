@@ -27,7 +27,7 @@ namespace xtd::time::detail {
         LARGE_INTEGER counter;
         QueryPerformanceCounter(&counter);
         // scale to ns without overflowing for realistic frequencies (<10GHz)
-        auto [lo, hi] = xtd::math::mult(static_cast<uint64_t>(counter.QuadPart), uint64_t(1'000'000'000));
+        auto [hi, lo] = xtd::math::mult(static_cast<uint64_t>(counter.QuadPart), uint64_t(1'000'000'000));
         auto [quotient, remainder] = xtd::math::divMod(hi, lo, static_cast<uint64_t>(freq));
         return quotient;
 #elif defined(XTD_PLATFORM_MACOS)
@@ -37,7 +37,7 @@ namespace xtd::time::detail {
             return info;
         }();
         uint64_t t = mach_absolute_time();
-        auto [lo, hi] = xtd::math::mult(static_cast<uint64_t>(t), static_cast<uint64_t>(tb.numer));
+        auto [hi, lo] = xtd::math::mult(static_cast<uint64_t>(t), static_cast<uint64_t>(tb.numer));
         auto [quotient, remainder] = xtd::math::divMod(hi, lo, static_cast<uint64_t>(tb.denom));
         return quotient;
 #elif defined(XTD_PLATFORM_LINUX)
@@ -100,7 +100,7 @@ namespace xtd::time::detail {
             mach_timebase_info(&info);
             return info;
         }();
-        auto [lo, hi] = xtd::math::mult(1'000'000'000, static_cast<uint64_t>(tb.denom));
+        auto [hi, lo] = xtd::math::mult(1'000'000'000, static_cast<uint64_t>(tb.denom));
         auto [quotient, remainder] = xtd::math::divMod(hi, lo, static_cast<uint64_t>(tb.numer));
         int64_t freq = quotient;
         return OscillatorInfo{ freq, tb.numer, tb.denom, true };

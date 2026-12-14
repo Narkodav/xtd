@@ -1,8 +1,7 @@
 #pragma once
+#include "xtd/StdHeaders.h"
 #include "xtd/Macros.h"
-#include "xtd/containers/Array.h"
-#include <limits>
-#include <tuple>
+#include "xtd/utility/Functions.h"
 #include <type_traits>
 
 namespace xtd::containers {
@@ -10,33 +9,92 @@ namespace xtd::containers {
     template<size_t I, typename... Types>
     class TupleNode;
 
-    template<size_t I, typename T, typename... Rest> requires std::is_empty_v<T>
+    template<size_t I, typename T, typename... Rest>
     class TupleNode<I, T, Rest...> : public TupleNode<I + 1, Rest...> {
+    private:
+        using Self = TupleNode<I, T, Rest...>;
+        using Base = TupleNode<I + 1, Rest...>;
     public:
-        constexpr T data() const { return T{}; }
-    };
+        XTD_NO_UNIQUE_ADDRESS T d;
+        constexpr TupleNode() = default;
+        constexpr ~TupleNode() = default;
 
-    template<size_t I, typename T, typename... Rest> requires (!std::is_empty_v<T>)
-    class TupleNode<I, T, Rest...> : public TupleNode<I + 1, Rest...> {
-    public:
-        T d;
-        constexpr T& data() { return d; }
-        constexpr const T& data() const { return d; }
+        constexpr TupleNode(const TupleNode&) = default;
+        constexpr TupleNode(TupleNode&&) = default;
+
+        constexpr TupleNode& operator=(const TupleNode&) = default;
+        constexpr TupleNode& operator=(TupleNode&&) = default;
+        template<typename A, typename... R> requires (!std::is_same_v<std::remove_cvref_t<A>, TupleNode>)
+        constexpr TupleNode(A&& a, R&&... rest) : Base(std::forward<R>(rest)...), d(std::forward<A>(a)) {}
+        constexpr T& data() & { return d; }
+        constexpr const T& data() const & { return d; }
+        constexpr T&& data() && { return std::forward<T&&>(d); }
+        constexpr const T&& data() const && { return std::forward<const T&&>(d); }
+
+        template<size_t Idx>
+        constexpr decltype(auto) node() & noexcept { 
+            if constexpr (Idx == I) return static_cast<Self&>(*this);
+            else return Base::template node<Idx>();
+        }
+        template<size_t Idx>
+        constexpr decltype(auto) node() const & noexcept { 
+            if constexpr (Idx == I) return static_cast<const Self&>(*this);
+            else return Base::template node<Idx>();
+        }
+        template<size_t Idx>
+        constexpr decltype(auto) node() && noexcept { 
+            if constexpr (Idx == I) return static_cast<Self&&>(*this);
+            else return Base::template node<Idx>();
+        }
+        template<size_t Idx>
+        constexpr decltype(auto) node() const && noexcept { 
+            if constexpr (Idx == I) return static_cast<const Self&&>(*this);
+            else return Base::template node<Idx>();
+        }
     };
 
     // Tail
-    template<size_t I, typename T> requires std::is_empty_v<T>
+    template<size_t I, typename T>
     class TupleNode<I, T> {
+    private:
+        using Self = TupleNode<I, T>;
     public:
-        constexpr T data() const { return T{}; }
-    };
+        XTD_NO_UNIQUE_ADDRESS T d;
+        constexpr TupleNode() = default;
+        constexpr ~TupleNode() = default;
 
-    template<size_t I, typename T> requires (!std::is_empty_v<T>)
-    class TupleNode<I, T> {
-    public:
-        T d;
-        constexpr T& data() { return d; }
-        constexpr const T& data() const { return d; }
+        constexpr TupleNode(const TupleNode&) = default;
+        constexpr TupleNode(TupleNode&&) = default;
+
+        constexpr TupleNode& operator=(const TupleNode&) = default;
+        constexpr TupleNode& operator=(TupleNode&&) = default;
+        template<typename A> requires (!std::is_same_v<std::remove_cvref_t<A>, TupleNode>)
+        constexpr TupleNode(A&& a) : d(std::forward<A>(a)) {}
+        constexpr T& data() & { return d; }
+        constexpr const T& data() const & { return d; }
+        constexpr T&& data() && { return std::forward<T&&>(d); }
+        constexpr const T&& data() const && { return std::forward<const T&&>(d); }
+
+        template<size_t Idx>
+        constexpr decltype(auto) node() & noexcept { 
+            if constexpr (Idx == I) return static_cast<Self&>(*this);
+            else static_assert(false, "Invalid index for tuple access");
+        }
+        template<size_t Idx>
+        constexpr decltype(auto) node() const & noexcept { 
+            if constexpr (Idx == I) return static_cast<const Self&>(*this);
+            else static_assert(false, "Invalid index for tuple access");
+        }
+        template<size_t Idx>
+        constexpr decltype(auto) node() && noexcept { 
+            if constexpr (Idx == I) return static_cast<Self&&>(*this);
+            else static_assert(false, "Invalid index for tuple access");
+        }
+        template<size_t Idx>
+        constexpr decltype(auto) node() const && noexcept { 
+            if constexpr (Idx == I) return static_cast<const Self&&>(*this);
+            else static_assert(false, "Invalid index for tuple access");
+        }
     };
 
     template<size_t I, typename... Types>
@@ -71,9 +129,12 @@ namespace xtd::containers {
     template<typename T, typename... Types>
     static constexpr size_t IndexFromTypeV = IndexFromType<T, 0, Types...>::index;
 
-    template<typename... Types>
+    template<typename... Types> requires (sizeof...(Types) > 0)
     struct Tuple : protected TupleNode<0, Types...> {
+        using Self = Tuple<Types...>;
     private:
+        using Base = TupleNode<0, Types...>;
+
         static constexpr size_t _tupleSize = sizeof...(Types);
 
     public:
@@ -83,51 +144,60 @@ namespace xtd::containers {
         template<typename T>
         static constexpr size_t typeIndex = IndexFromTypeV<T, Types...>;
 
-        Tuple() = default;
-        ~Tuple() = default;
+        constexpr Tuple() = default;
+        constexpr ~Tuple() = default;
 
-        Tuple(const Tuple&) = default;
-        Tuple(Tuple&&) = default;
+        constexpr Tuple(const Tuple&) = default;
+        constexpr Tuple(Tuple&&) = default;
 
-        Tuple& operator=(const Tuple&) = default;
-        Tuple& operator=(Tuple&&) = default;
+        constexpr Tuple& operator=(const Tuple&) = default;
+        constexpr Tuple& operator=(Tuple&&) = default;
 
-        template<typename T> constexpr decltype(auto) get() noexcept { return getNode<typeIndex<T>, T>().data(); }
-        template<typename T> constexpr decltype(auto) get() const noexcept { return getNode<typeIndex<T>, T>().data(); }
-        template<size_t I> constexpr decltype(auto) get() noexcept { return getNode<I, ElementType<I>>().data(); }
-        template<size_t I> constexpr decltype(auto) get() const noexcept { return getNode<I, ElementType<I>>().data(); }
-
-        template<size_t begin, size_t end, typename Func> void apply(Func&& f) noexcept(checkNoThrow<begin, end, Func>) { applyImpl<begin, end, Func>(std::forward<Func>(f)); }
-        template<size_t begin, size_t end, typename Func> void apply(Func&& f) const noexcept(checkNoThrow<begin, end, Func>) { applyImpl<begin, end, Func>(std::forward<Func>(f)); }
-
-        template<typename Func> void apply(Func&& f) noexcept(checkNoThrow<0, size(), Func>) { applyImpl<0, size(), Func>(std::forward<Func>(f)); }
-        template<typename Func> void apply(Func&& f) const noexcept(checkNoThrow<0, size(), Func>) { applyImpl<0, size(), Func>(std::forward<Func>(f)); }
-
-        static size_t size() noexcept { return _tupleSize; }
-
-    private:
-        template<size_t i, typename T> requires (!std::same_as<T, void> && i < size())
-        constexpr auto* getNode() noexcept { return static_cast<TupleNode<i, T>*>(this); }
-        template<size_t i, typename T> requires (!std::same_as<T, void> && i < size())
-        constexpr const auto* getNode() const noexcept { return static_cast<const TupleNode<i, T>*>(this); }
-
-        template<size_t begin, size_t end, typename Func>
-        static consteval bool checkNoThrow() {
-            if constexpr(begin < end) {
-                return std::is_nothrow_invocable_v<Func, ElementType<begin>, size_t> && checkNoThrow<begin, end, Func>();
-            } else {
-                return true;
-            }
+        template<typename Other>
+        constexpr Tuple& operator=(Other&& other) {
+            xtd::utility::apply([&](auto& arg, auto& otherArg){ arg = std::forward<decltype(otherArg)>(otherArg); }, *this, other);
+            return *this;
         }
+        // template<typename Other>
+        // constexpr Tuple& operator=(const Other& other) {
+        //     apply([&](auto& arg, auto& otherArg){ arg = otherArg; }, *this, other);
+        // }
 
-        template<size_t begin, size_t end, typename Func>
-        constexpr void applyImpl(Func&& f) noexcept(std::is_nothrow_invocable_v<Func, ElementType<begin>>) {
-            if constexpr(begin < end) {
-                f<begin>(get<begin>());
-                applyImpl<begin + 1, end, Func>(std::forward<Func>(f));
-            }
-        }
+
+        static inline constexpr size_t size() noexcept { return _tupleSize; }
+
+        template<typename... Args> requires (sizeof...(Args) == _tupleSize && !(std::same_as<const Self&, Args> || ...) && !(std::same_as<Self&&, Args> || ...))
+        constexpr Tuple(Args&&... args) : Base(std::forward<Args>(args)...) {}
+
+        template<typename T> requires (!std::same_as<T, void>) constexpr decltype(auto) get() noexcept { return Base::template node<typeIndex<T>>().data(); }
+        template<typename T> requires (!std::same_as<T, void>) constexpr decltype(auto) get() const noexcept { return Base::template node<typeIndex<T>>().data(); }
+        template<size_t I> requires (I < Self::size()) constexpr decltype(auto) get() noexcept { return Base::template node<I>().data(); }
+        template<size_t I> requires (I < Self::size()) constexpr decltype(auto) get() const noexcept { return Base::template node<I>().data(); }
+
+        template<size_t begin, size_t end, typename F> constexpr void apply(F&& f) noexcept(xtd::utility::nothrowApply<begin, end, F, Self>) 
+        { xtd::utility::apply<begin, end, F>(std::forward<F>(f), *this); }
+        template<size_t begin, size_t end, typename F> constexpr void apply(F&& f) const noexcept(xtd::utility::nothrowApply<begin, end, F, Self>) 
+        { xtd::utility::apply<begin, end, F>(std::forward<F>(f), *this); }
+        template<size_t begin, typename F> constexpr void apply(F&& f) noexcept(xtd::utility::nothrowApply<begin, _tupleSize, F, Self>) 
+        { xtd::utility::apply<begin, _tupleSize, F>(std::forward<F>(f), *this); }
+        template<size_t begin, typename F> constexpr void apply(F&& f) const noexcept(xtd::utility::nothrowApply<begin, _tupleSize, F, Self>) 
+        { xtd::utility::apply<begin, _tupleSize, F>(std::forward<F>(f), *this); }
+        template<typename F> constexpr void apply(F&& f) noexcept(xtd::utility::nothrowApply<0, _tupleSize, F, Self>) 
+        { xtd::utility::apply<0, _tupleSize, F>(std::forward<F>(f), *this); }
+        template<typename F> constexpr void apply(F&& f) const noexcept(xtd::utility::nothrowApply<0, _tupleSize, F, Self>) 
+        { xtd::utility::apply<0, _tupleSize, F>(std::forward<F>(f), *this); }
+
+    // private:
+    //     template<size_t i> constexpr TupleNode<i, T>& getNode() & noexcept { return static_cast<TupleNode<i, T>&>(*Base::template node<I>()); }
+    //     template<size_t i> constexpr const TupleNode<i, T>& getNode() const & noexcept { return static_cast<const TupleNode<i, T>&>(*Base::template node<I>()); }
+    //     template<size_t i> constexpr TupleNode<i, T>&& getNode() && noexcept { return static_cast<TupleNode<i, T>&&>(*this); }
+    //     template<size_t i> constexpr const TupleNode<i, T>&& getNode() const && noexcept { return static_cast<const TupleNode<i, T>&&>(this); }
     };
+
+    template <typename... Types>
+    [[nodiscard]] constexpr Tuple<Types&...> tie(Types&... args) noexcept { // make tuple from elements
+        return Tuple<Types&...>(args...);
+    }
 }
 
 namespace std {

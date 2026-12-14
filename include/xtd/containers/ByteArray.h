@@ -47,10 +47,10 @@ namespace xtd::containers {
         using ConstIteratorType = typename Base::ConstIteratorType;
 
         template<typename T>
-        using AliasIteratorType = ContiguousIteratorBase<xtd::utility::AliasType<T>>;
+        using AliasIteratorType = xtd::utility::AliasType<T>*;
 
         template<typename T>
-        using AliasConstIteratorType = ContiguousIteratorBase<const xtd::utility::AliasType<T>>;
+        using AliasConstIteratorType = const xtd::utility::AliasType<T>*;
 
         // Explicit wide views
         template <typename T>

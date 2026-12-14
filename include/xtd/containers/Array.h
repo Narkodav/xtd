@@ -1,4 +1,5 @@
 #pragma once
+#include "xtd/StdHeaders.h"
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/PointerIterators.h"
 #include "xtd/containers/Span.h"
@@ -6,27 +7,23 @@
 #include "xtd/debug/Checks.h"
 #include "xtd/utility/Functions.h"
 
-#include <initializer_list>
-#include <type_traits>
-#include <utility>
-
 namespace xtd::containers {
-    template<typename T, size_t _size, size_t _alignment = alignof(T)>
-    class Array : public SpanFunctions<Array<T, _size, _alignment>, T, size_t, ContiguousIteratorBase<const T>> {
+    template<typename T, size_t _size, size_t _alignment = alignof(T)> requires(_size > 0)
+    class Array : public SpanFunctionsFull<Array<T, _size, _alignment>, T, size_t, T*, const T*> {
     public:
         static_assert(_alignment != 0 && (_alignment & (_alignment - 1)) == 0, "Alignment must be a power of two");
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
         using ConstPointerType = const ValueType *;
-        using IteratorType = ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = ContiguousIteratorBase<const ValueType>;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
 
         using Self = Array<ValueType, _size, _alignment>;
-        using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
+        using Base = SpanFunctionsFull<Self, ValueType, SizeType, IteratorType, ConstIteratorType>;
 
     private:
-        alignas(_alignment) T _data[_size];
+        alignas(_alignment) T _data[_size]{};
 
     public:
         constexpr Array() noexcept = default;
@@ -83,6 +80,10 @@ namespace xtd::containers {
 
         constexpr ValueType& front() { return _data[0]; }
         constexpr const ValueType& front() const { return _data[0]; }
+
+        // To make it work with xtd::utility::apply
+        template<size_t I> requires(I < size()) constexpr decltype(auto) get() noexcept { return _data[I]; }
+        template<size_t I> requires(I < size()) constexpr decltype(auto) get() const noexcept { return _data[I]; }
     };
 
     static_assert(ArrayContainerType<Array<int, 1>>, "Array must satisfy ArrayContainerType");

@@ -18,18 +18,19 @@
 namespace xtd::containers {
     
     template<typename T, typename Alloc = xtd::allocators::AllocatorNew>
-    class DynamicArray : public SpanFunctions<DynamicArray<T, Alloc>, T, size_t, ContiguousIteratorBase<const T>> {
+    class DynamicArray : public SpanFunctionsFull<DynamicArray<T, Alloc>, T, size_t, T*, const T*> {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
-        
+        using ConstPointerType = const ValueType*;
+
         using AllocatorType = Alloc;
-        using IteratorType = ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = ContiguousIteratorBase<const ValueType>;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
 
         using Self = DynamicArray<ValueType, AllocatorType>;
-        using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
+        using Base = SpanFunctionsFull<Self, ValueType, SizeType, IteratorType, ConstIteratorType>;
 
         using RawParts = typename Buffer<ValueType, AllocatorType>::RawParts;
         using BufferType = Buffer<ValueType, AllocatorType>;

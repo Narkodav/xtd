@@ -50,7 +50,7 @@ struct StdStringHash {
 template<typename T, typename Hasher = CustomHash>
 struct TestPolicy {
     using HasherType = Hasher;
-    using ComparatorType = xtd::containers::DefaultComparator<T>;
+    using ComparatorType = xtd::containers::DefaultEqualComparator<T>;
     using AllocatorType = xtd::allocators::AllocatorNew;
     using GrowthType = xtd::containers::GrowthPowerOfTwo;
 };

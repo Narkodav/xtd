@@ -13,7 +13,7 @@
 namespace {
 
 using xtd::containers::String;
-using xtd::containers::ASCIIString;
+using xtd::containers::String;
 using xtd::containers::StringBase;
 
 // ---------------------------------------------------------------------------
@@ -672,37 +672,37 @@ TYPED_TEST(StringBaseTest, ShortAndLongStringsBehaveTheSame) {
 #undef W
 
 // ---------------------------------------------------------------------------
-// ASCIIString (= StringBase<char>) specific tests
+// String (= StringBase<char>) specific tests
 // ---------------------------------------------------------------------------
 
-// String in xtd is UTF8, the analogue to std::string is ASCIIString
+// String in xtd is UTF8, the analogue to std::string is String
 
 TEST(ASCIIStringTest, IsAliasForStringBaseOfChar8) {
-	static_assert(std::is_same_v<ASCIIString, StringBase<char>>,
-					"ASCIIString must be StringBase<char>");
+	static_assert(std::is_same_v<String, StringBase<char>>,
+					"String must be StringBase<char>");
 	SUCCEED();
 }
 
 TEST(ASCIIStringTest, ConstructFromStringLiteral) {
-	ASCIIString s("hello");
+	String s("hello");
 	EXPECT_EQ(s.size(), 5u);
 	EXPECT_STREQ(s.cStr(), "hello");
 }
 
 TEST(ASCIIStringTest, CStrInteroperatesWithCFunctions) {
-	ASCIIString s("hello");
+	String s("hello");
 	EXPECT_EQ(std::strlen(s.cStr()), 5u);
 	EXPECT_EQ(std::strcmp(s.cStr(), "hello"), 0);
 }
 
 TEST(ASCIIStringTest, ConcatenationWithLiteral) {
-	ASCIIString s("foo");
+	String s("foo");
 	s += "bar";
 	EXPECT_STREQ(s.cStr(), "foobar");
 }
 
 TEST(ASCIIStringTest, ComparisonWithLiteral) {
-	ASCIIString s("abc");
+	String s("abc");
 	EXPECT_TRUE(s == "abc");
 	EXPECT_TRUE(s != "abd");
 	EXPECT_TRUE(s < "abd");
@@ -710,25 +710,25 @@ TEST(ASCIIStringTest, ComparisonWithLiteral) {
 
 TEST(ASCIIStringTest, ConstructFromStdString) {
 	std::string src = "from std";
-	ASCIIString s(src.data(), src.size());
+	String s(src.data(), src.size());
 	EXPECT_STREQ(s.cStr(), "from std");
 }
 
 // TEST(ASCIIStringTest, StreamInsertion) {
 // 	std::ostringstream os;
-// 	os << ASCIIString("streamed");
+// 	os << String("streamed");
 // 	EXPECT_EQ(os.str(), "streamed");
 // }
 
 // TEST(ASCIIStringTest, StreamExtractionReadsWord) {
 // 	std::istringstream is("word another");
-// 	ASCIIString s;
+// 	String s;
 // 	is >> s;
 // 	EXPECT_STREQ(s.cStr(), "word");
 // }
 
 TEST(ASCIIStringTest, ConstCorrectness) {
-    const ASCIIString s("const");
+    const String s("const");
     EXPECT_EQ(s.size(), 5u);
     EXPECT_EQ(s[0], 'c');
     EXPECT_EQ(s.at(4), 't');
@@ -739,9 +739,9 @@ TEST(ASCIIStringTest, ConstCorrectness) {
 }
 
 TEST(ASCIIStringTest, NoexceptSwapAndMove) {
-    static_assert(std::is_nothrow_move_constructible_v<ASCIIString>,
+    static_assert(std::is_nothrow_move_constructible_v<String>,
                     "move construction should be noexcept");
-    static_assert(std::is_nothrow_move_assignable_v<ASCIIString>,
+    static_assert(std::is_nothrow_move_assignable_v<String>,
                     "move assignment should be noexcept");
     SUCCEED();
 }

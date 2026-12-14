@@ -64,7 +64,7 @@ namespace xtd::containers {
 
     private:
         XTD_NO_UNIQUE_ADDRESS Policy _policy;
-        PointerType* _data; // ring of block pointers
+        PointerType* _data;       // ring of block pointers
         SizeType _cap;            // number of slots in _data, power of 2 (or 0)
         SizeType _begin;          // absolute index of the first element
         SizeType _end;            // absolute index one past the last element

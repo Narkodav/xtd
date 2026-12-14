@@ -15,9 +15,8 @@
 
 // Intrinsic like helpers
 namespace xtd::math {
-    template <typename T>
-    requires std::is_unsigned_v<T>
-	static inline std::pair<T, T> multFallback(T a, T b) {
+    template <typename T> requires std::is_unsigned_v<T>
+	static constexpr inline xtd::containers::Pair<T, T> multFallback(T a, T b) {
 		static const size_t halfBits = sizeof(T) * 4;
 		static const T lowMask = (T(1) << halfBits) - 1;
 	
@@ -45,11 +44,10 @@ namespace xtd::math {
 		T high = s3 << halfBits | s2;
 		T low = s1 << halfBits | s0;
 	
-		return { low, high };
+		return { high, low };
 	}
 
-	static inline std::pair<uint64_t, uint64_t> divModFallback(uint64_t hi, uint64_t lo, uint64_t divisor) {
-		//std::pair<uint64_t, uint64_t> res;
+	[[maybe_unused]] static constexpr inline xtd::containers::Pair<uint64_t, uint64_t> divModFallback(uint64_t hi, uint64_t lo, uint64_t divisor) {
 		// Handle division by zero
 		if (divisor == 0 || hi >= divisor) {
 			// Division by zero or hi > divisor - behavior is undefined, return 0 and remainder 0
@@ -68,29 +66,13 @@ namespace xtd::math {
 	}
 
 	//helper struct to get the next greater sized type for example if T = uint16_t, NextSizedInteger::Type = uint32_t
-	template<typename T>
-		requires std::is_unsigned_v<T>
-	struct NextSizedInteger {
-		static_assert(false, "Unknown integer type");
-	};
-
-	template<>
-	struct NextSizedInteger<uint8_t> {
-		using Type = uint16_t;
-	};
-
-	template<>
-	struct NextSizedInteger<uint16_t> {
-		using Type = uint32_t;
-	};
-
-	template<>
-	struct NextSizedInteger<uint32_t> {
-		using Type = uint64_t;
-	};
+	template<typename T> requires std::is_unsigned_v<T> struct NextSizedInteger { static_assert(false, "Unknown integer type"); };
+	template<> struct NextSizedInteger<uint8_t> { using Type = uint16_t; };
+	template<> struct NextSizedInteger<uint16_t> { using Type = uint32_t; };
+	template<> struct NextSizedInteger<uint32_t> { using Type = uint64_t; };
 
 	template <std::unsigned_integral T>
-	static inline bool compareGreater(T hiLeft, T loLeft, T hiRight, T loRight) {		
+	static constexpr inline bool compareGreater(T hiLeft, T loLeft, T hiRight, T loRight) {		
 		if constexpr (sizeof(T) == 8) {
 	#if defined(__SIZEOF_INT128__)
 			__uint128_t left = (static_cast<__uint128_t>(hiLeft) << 64) | loLeft;
@@ -109,40 +91,41 @@ namespace xtd::math {
 		}
 	}
 
-	template <typename T>
-		requires std::is_unsigned_v<T>
-	static inline std::pair<T, T> mult(T a, T b) {
+	template <typename T> requires std::is_unsigned_v<T>
+	static constexpr inline xtd::containers::Pair<T, T> mult(T a, T b) {
 		static const size_t bits = sizeof(T) * 8;
 		using WideT = typename NextSizedInteger<T>::Type;
 		WideT res = static_cast<WideT>(a) * b;
 		return { static_cast<T>(res), static_cast<T>(res >> bits) };
 	}
 
-	template<>
-	inline std::pair<uint64_t, uint64_t> mult<uint64_t>(uint64_t a, uint64_t b) {
-    // ---------------- MSVC intrinsic ----------------
-	#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
-		uint64_t hi;
-		uint64_t lo = _umul128(a, b, &hi);
-		return { lo, hi };
-		// ---------------- GCC / Clang __uint128_t ----------------
-	#elif defined(__SIZEOF_INT128__)
-		__uint128_t res = static_cast<__uint128_t>(a) * b;
-		uint64_t lo = static_cast<uint64_t>(res);
-		uint64_t hi = static_cast<uint64_t>(res >> 64);
-		return { lo, hi };
-	#else
-		// ---------------- Branchless fallback (manual 64-bit split) ----------------
-		return multFallback(a, b);
-	#endif
+	template<> [[maybe_unused]] constexpr inline xtd::containers::Pair<uint64_t, uint64_t> mult<uint64_t>(uint64_t a, uint64_t b) {
+		if (!std::is_constant_evaluated()) {
+		// ---------------- MSVC intrinsic ----------------
+		#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
+			uint64_t hi;
+			uint64_t lo = _umul128(a, b, &hi);
+			return { hi, lo };
+			// ---------------- GCC / Clang __uint128_t ----------------
+		#elif defined(__SIZEOF_INT128__)
+			__uint128_t res = static_cast<__uint128_t>(a) * b;
+			uint64_t lo = static_cast<uint64_t>(res);
+			uint64_t hi = static_cast<uint64_t>(res >> 64);
+			return { hi, lo };
+		#else
+			// ---------------- Branchless fallback (manual 64-bit split) ----------------
+			return multFallback(a, b);
+		#endif
+		} else {
+			return multFallback(a, b);
+		}
 	}
 
 	// ================== Addition with carry ==================
-	template <typename T>
-	requires std::is_unsigned_v<T>
-	static inline std::pair<T, bool> addWithCarry(T a, T b, bool carry) // returns a pair where first is result and second is carry
+	template <typename T> requires std::is_unsigned_v<T>
+	static constexpr inline xtd::containers::Pair<T, bool> addWithCarry(T a, T b, bool carry) // returns a pair where first is result and second is carry
 	{
-		if constexpr (sizeof(T) == 8) {
+		if constexpr (sizeof(T) == 8) { if (!std::is_constant_evaluated()) {
 		// ---------------- MSVC intrinsics ---------------
 	#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
 			T res;
@@ -165,13 +148,11 @@ namespace xtd::math {
 			carry = (res < a) || (carry && res == a);
 			return { res, carry };
 	#endif
-		}
-		else if constexpr (sizeof(T) == 4) {
-			T res;
-			carry = _addcarry_u32(static_cast<unsigned char>(carry), a, b, &res);
+		} else {
+			T res = a + b + carry;
+			carry = (res < a) || (carry && res == a);
 			return { res, carry };
-		}
-		else {
+		}} else {
 			static const size_t bits = sizeof(T) * 8;
 			using WideT = typename NextSizedInteger<T>::Type;
 			WideT res = static_cast<WideT>(a) + b + carry;
@@ -180,11 +161,10 @@ namespace xtd::math {
 		}
 	}
 
-	template <typename T>
-	requires std::is_unsigned_v<T>
-	static inline std::pair<T, T> addWithBigCarry(T a, T b, T carry) // returns a pair where first is result and second is carry
+	template <typename T> requires std::is_unsigned_v<T>
+	static constexpr inline xtd::containers::Pair<T, T> addWithBigCarry(T a, T b, T carry) // returns a pair where first is result and second is carry
 	{
-		if constexpr (sizeof(T) == 8) {
+		if constexpr (sizeof(T) == 8) { if (!std::is_constant_evaluated()) {
 	#if defined(__SIZEOF_INT128__)
 			__uint128_t sum = static_cast<__uint128_t>(a) + b + carry;
 			return { static_cast<uint64_t>(sum), static_cast<uint64_t>(sum >> 64) };
@@ -194,8 +174,11 @@ namespace xtd::math {
 			auto [ sum2, carry2 ] = addWithCarry(sum1, carry, 0);
 			return { sum2, T(carry1) + T(carry2) };
 	#endif
-		}
-		else {
+		} else {
+			auto [ sum1, carry1 ] = addWithCarry(a, b, 0);
+			auto [ sum2, carry2 ] = addWithCarry(sum1, carry, 0);
+			return { sum2, T(carry1) + T(carry2) };
+		}} else {
 			static const size_t bits = sizeof(T) * 8;
 			using WideT = typename NextSizedInteger<T>::Type;
 			WideT sum = static_cast<WideT>(a) + b + carry;
@@ -204,77 +187,67 @@ namespace xtd::math {
 	}
 
 	// ================== Subtraction with borrow ==================
-	template <typename T>
-	requires std::is_unsigned_v<T>
-	static inline std::pair<T, bool> subWithBorrow(T a, T b, bool borrow) // returns a pair where first is result and second is borrow
+	template <typename T> requires std::is_unsigned_v<T>
+	static constexpr inline xtd::containers::Pair<T, bool> subWithBorrow(T a, T b, bool borrow) // returns a pair where first is result and second is borrow
 	{
+		if constexpr (sizeof(T) == 8) { if (!std::is_constant_evaluated()) {
 		// ---------------- MSVC intrinsics ----------------
-	#if defined(_MSC_VER) && !defined(__clang__)
-		if constexpr (sizeof(T) == 8) {
+	#if defined(_MSC_VER)
 			T res;
 			borrow = _subborrow_u64(static_cast<unsigned char>(borrow), a, b, &res);
 			return { res, borrow };
-		}
-		else if constexpr (sizeof(T) == 4) {
-			T res;
-			borrow = _subborrow_u32(static_cast<unsigned char>(borrow), a, b, &res);
-			return { res, borrow };
-		}
 		// ---------------- GCC / Clang builtins ----------------
 	#elif defined(__GNUC__) || defined(__clang__)
-		{
 			T res;
 			auto borrowIntermediate = __builtin_sub_overflow(a, b, &res);
 			borrow = __builtin_sub_overflow(res, static_cast<T>(borrow), &res) | borrowIntermediate;
 			return { res, borrow };
-		}
-	#else
+	#endif
 		// ---------------- Branchless fallback ----------------
+		}}
 		T t = a - b;
 		T res = t - borrow;
 		borrow = (a < b) || (borrow && a == b);
 		return { res, borrow };
-	#endif
 	}
 
-	template <typename T>
-	requires std::is_unsigned_v<T>
-	static inline std::pair<T, T> subWithBigBorrow(T a, T b, T borrow) // returns a pair where first is result and second is borrow
+	template <typename T> requires std::is_unsigned_v<T>
+	static constexpr inline xtd::containers::Pair<T, T> subWithBigBorrow(T a, T b, T borrow) // returns a pair where first is result and second is borrow
 	{
 		auto [ res1, borrow1 ] = subWithBorrow(a, b, 0);
 		auto [ res2, borrow2 ] = subWithBorrow(res1, borrow, 0);
 		return { res2, T(borrow1) + T(borrow2) };
 	}
 
+	// zero shift is UB
 	template <std::unsigned_integral T>
-	static inline T shiftRight(T hi, T lo, uint8_t shift) // returns low
+	static constexpr inline T shiftRight(T hi, T lo, uint8_t shift) // returns low
 	{
 		// ---------------- MSVC intrinsics ----------------
-	#if defined(_MSC_VER) && !defined(__clang__)
-		if constexpr (sizeof(T) == 8) {
+	#if defined(_MSC_VER)
+		if constexpr (sizeof(T) == 8) { if (!std::is_constant_evaluated()) {
 			T res;
 			res = __shiftright128(lo, hi, shift);
 			return res;
-		}
+		}}
 	#endif
-
 		// ---------------- Branchless fallback ----------------
 		constexpr unsigned bits = sizeof(T) * 8;
 		return static_cast<T>((lo >> shift) | (hi << (bits - shift)));
 	}
 
+	// zero shift is UB
 	template <std::unsigned_integral T>
-	static inline T shiftLeft(T hi, T lo, uint8_t shift) // returns high
+	static constexpr inline T shiftLeft(T hi, T lo, uint8_t shift) // returns high
 	{
 		// ---------------- MSVC intrinsics ----------------
-	#if defined(_MSC_VER) && !defined(__clang__)
-		if constexpr (sizeof(T) == 8) {
+	#if defined(_MSC_VER)
+		if constexpr (sizeof(T) == 8) { if (!std::is_constant_evaluated()) {
 			T res;
 			res = __shiftleft128(lo, hi, shift);
 			return res;
-		}
+		}}
 	#endif
-
 		// ---------------- Branchless fallback ----------------
 		constexpr unsigned bits = sizeof(T) * 8;
 		return static_cast<T>((hi << shift) | (lo >> (bits - shift)));
@@ -282,35 +255,36 @@ namespace xtd::math {
 
 	// Convenience wrappers around std utilities
 	template <std::unsigned_integral T>
-	static inline uint8_t countLeadingZeroes(T num) {
-		return std::countl_zero(num);
+	static constexpr inline uint32_t countLeadingZeroes(T num) {
+		return static_cast<uint32_t>(std::countl_zero(num));
 	}
 
 	template <std::unsigned_integral T>
-	static inline uint8_t countLeadingOnes(T num) {
-		return std::countl_one(num);
+	static constexpr inline uint32_t countLeadingOnes(T num) {
+		return static_cast<uint32_t>(std::countl_one(num));
 	}
 
 	template <std::unsigned_integral T>
-	static inline uint8_t countRightZeroes(T num) {
-		return std::countr_zero(num);
+	static constexpr inline uint32_t countRightZeroes(T num) {
+		return static_cast<uint32_t>(std::countr_zero(num));
 	}
 
 	template <std::unsigned_integral T>
-	static inline uint8_t countRightOnes(T num) {
-		return std::countr_one(num);
+	static constexpr inline uint32_t countRightOnes(T num) {
+		return static_cast<uint32_t>(std::countr_one(num));
 	}
 
+	// The value of hi must be smaller than divisor, otherwise the quotient will not fit into T bits and integer overflow will happen
 	template <std::unsigned_integral T>
-	static inline std::pair<T, T> divMod(T hi, T lo, T divisor) // returns pair where first is quotient and second is remainder
+	static constexpr inline xtd::containers::Pair<T, T> divMod(T hi, T lo, T divisor) // returns pair where first is quotient and second is remainder
 	{
-		if constexpr (sizeof(T) == 8) {
+		if constexpr (sizeof(T) == 8) { if (!std::is_constant_evaluated()) {
 	#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
-			std::pair<T, T> res;
+			xtd::containers::Pair<T, T> res;
 			res.first = _udiv128(hi, lo, divisor, &res.second);
 			return res;
 	#elif defined(__SIZEOF_INT128__)
-			std::pair<T, T> res;
+			xtd::containers::Pair<T, T> res;
 			__uint128_t divident = (static_cast<__uint128_t>(hi) << 64) | lo;			
 			res.first = divident / divisor;
 			res.second = divident % divisor;
@@ -318,11 +292,12 @@ namespace xtd::math {
 	#else
 			return divModFallback(hi, lo, divisor);
 	#endif
-		}
-		else {
+		} else {
+			return divModFallback(hi, lo, divisor);
+		}} else {
 			static const size_t bits = sizeof(T) * 8;
 			using WideT = typename NextSizedInteger<T>::Type;
-			std::pair<T, T> res;
+			xtd::containers::Pair<T, T> res;
 			WideT divident = (static_cast<WideT>(hi) << bits) | lo;			
 			res.first = divident / divisor;
 			res.second = divident % divisor;

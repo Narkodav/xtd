@@ -11,7 +11,7 @@ namespace xtd::time {
         using ValueType     = int64_t;
         using Period        = Nano;
         using Duration      = Duration<ValueType, Period>;
-        using TimePoint    = TimePointBase<SteadyClock, Duration>;
+        using TimePoint     = TimePointBase<SteadyClock, Duration>;
         static constexpr bool isSteady = true;
 
         static TimePoint now() noexcept {

@@ -1,8 +1,8 @@
-project('xtd', 'cpp', version : '0.1.0', default_options : ['cpp_std=c++20', 'warning_level=3', 'gtest:cpp_std=c++20'])
+project('xtd', 'cpp', version : '0.1.0', default_options : ['cpp_std=c++26,c++latest', 'warning_level=3', 'gtest:cpp_std=c++26,gtest:cpp_std=c++latest'])
 
 gtest_dep = dependency('gtest', main: true, 
     fallback: ['gtest', 'gtest_main_dep'],
-    default_options: ['default_library=static', 'cpp_std=c++20'])
+    default_options: ['default_library=static', 'cpp_std=c++26,c++latest'])
 
 pkg = import('pkgconfig')
 
@@ -43,6 +43,7 @@ test_sources = files(
     # 'tests/xtd/containers/Array.cpp',
     'tests/xtd/containers/Vector.cpp',
     'tests/xtd/containers/String.cpp',
+    'tests/xtd/containers/BinaryHeap.cpp',
     # 'tests/xtd/containers/Span.cpp',
     # 'tests/xtd/containers/Iterators.cpp',
     'tests/xtd/containers/Deque.cpp',
@@ -70,7 +71,10 @@ test_sources = files(
     # 'tests/xtd/threading/Latch.cpp',
 
     # math
-    'tests/xtd/math/UintOperations.cpp',
+    'tests/xtd/math/Int.cpp',
+
+    # utility
+    'tests/xtd/utility/Format.cpp',
 )
 inc = include_directories('include')
 

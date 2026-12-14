@@ -1,7 +1,8 @@
 #pragma once
+#include "xtd/StdHeaders.h"
 #include "xtd/Macros.h"
 #include "xtd/memory/Lifetime.h"
-#include <initializer_list>
+#include "xtd/containers/Tuple.h"
 #include <type_traits>
 
 namespace xtd::containers {
@@ -15,8 +16,13 @@ namespace xtd::containers {
     template<typename L, typename R>
     struct Pair {
     public:
+        template<size_t I>
+        using ElementType = TypeFromIndexT<I, L, R>;
+
         using LeftType = L;
         using RightType = R;
+
+        using Self = Pair<LeftType, RightType>;
 
         XTD_NO_UNIQUE_ADDRESS LeftType first;
         XTD_NO_UNIQUE_ADDRESS RightType second;
@@ -54,6 +60,30 @@ namespace xtd::containers {
 
         template<typename Left, typename Right>
         constexpr Pair(Left&& l, Right&& r) noexcept(std::is_nothrow_constructible_v<L, Left> && std::is_nothrow_constructible_v<R, Right>)
-        : first(l), second(r) {}
+        : first(std::forward<Left>(l)), second(std::forward<Right>(r)) {}
+
+        static constexpr size_t size() noexcept { return 2; }
+
+        template<size_t I> requires (I < Self::size()) constexpr ElementType<I>& get() noexcept;
+        template<size_t I> requires (I < Self::size()) constexpr const ElementType<I>& get() const noexcept;
+
+        template<> constexpr ElementType<0>& get<0>() noexcept { return first; }
+        template<> constexpr const ElementType<0>& get<0>() const noexcept { return first; }
+        template<> constexpr ElementType<1>& get<1>() noexcept { return second; }
+        template<> constexpr const ElementType<1>& get<1>() const noexcept { return second; }
+    };
+
+    template<typename Left, typename Right>
+    Pair(Left&& l, Right&& r) -> Pair<std::remove_cvref_t<Left>, std::remove_cvref_t<Right>>;
+}
+
+namespace std {
+    // These must be defined for structural access like auto [a, b] = pair;
+    template <typename L, typename R>
+    struct tuple_size<xtd::containers::Pair<L, R>> : std::integral_constant<std::size_t, xtd::containers::Pair<L, R>::size()> {};
+
+    template <size_t I, typename L, typename R>
+    struct tuple_element<I, xtd::containers::Pair<L, R>> {
+        using type = typename xtd::containers::Pair<L, R>::template ElementType<I>;
     };
 }

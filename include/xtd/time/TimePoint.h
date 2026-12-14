@@ -62,4 +62,29 @@ namespace xtd::time {
     constexpr auto operator-(const TimePointBase<Clock, Dur>& tp, const Duration<Rep2, Period2>& d) {
         return TimePointBase<Clock, Dur>(tp.timeSinceEpoch() - d);
     }
+
+    template<typename Clock, typename Dur1, typename Dur2>
+    constexpr auto operator==(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
+        return lhs.timeSinceEpoch() == rhs.timeSinceEpoch();
+    }
+    template<typename Clock, typename Dur1, typename Dur2>
+    constexpr auto operator!=(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
+        return lhs.timeSinceEpoch() != rhs.timeSinceEpoch();
+    }
+    template<typename Clock, typename Dur1, typename Dur2>
+    constexpr auto operator<=(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
+        return lhs.timeSinceEpoch() <= rhs.timeSinceEpoch();
+    }
+    template<typename Clock, typename Dur1, typename Dur2>
+    constexpr auto operator>=(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
+        return lhs.timeSinceEpoch() >= rhs.timeSinceEpoch();
+    }
+    template<typename Clock, typename Dur1, typename Dur2>
+    constexpr auto operator<(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
+        return lhs.timeSinceEpoch() < rhs.timeSinceEpoch();
+    }
+    template<typename Clock, typename Dur1, typename Dur2>
+    constexpr auto operator>(const TimePointBase<Clock, Dur1>& lhs, const TimePointBase<Clock, Dur2>& rhs) {
+        return lhs.timeSinceEpoch() > rhs.timeSinceEpoch();
+    }
 }

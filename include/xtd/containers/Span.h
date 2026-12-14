@@ -1,16 +1,13 @@
 #pragma once
+#include "xtd/StdHeaders.h"
 #include "xtd/debug/Checks.h"
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/PointerIterators.h"
 #include "xtd/containers/Pair.h"
 #include "xtd/utility/Functions.h"
-
-#include <limits>
 #include <type_traits>
-#include <utility>
 
 namespace xtd::containers {
-
     static constexpr size_t spanDynamicSize = std::numeric_limits<size_t>::max();
 
     template<typename T, size_t _size = spanDynamicSize>
@@ -18,22 +15,16 @@ namespace xtd::containers {
 
     // Bolt this on to have span integration, Bases can be empty
     template<typename Derived, typename T, typename S, typename IC, typename... Bases>
-    class SpanFunctions : public Bases... {
+    class SpanFunctionsConst : public Bases... {
     private:
-        constexpr Derived& derived() { return *static_cast<Derived*>(this); }
         constexpr const Derived& derived() const { return *static_cast<const Derived*>(this); }
     public:
         using ValueType = T;
         using SizeType = S;
         using ConstIteratorType = IC;
 
-        constexpr auto subspan(ConstIteratorType begin, ConstIteratorType end) const {
-            XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont belong to this span to make a subspan");
-            XTD_DEBUG_VERIFY(end >= derived().begin() && end <= derived().end(), "using iterators that dont belong to this span to make a subspan");
-            XTD_DEBUG_VERIFY(begin <= end, "end iterator must be greater than or equal to the begin iterator");
-            return Span<const ValueType>(begin, end); 
-        }
-        constexpr auto subspan(ConstIteratorType begin, ConstIteratorType end) {
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType> // This is necessary because 0 is convertible to nullptr implicitly
+        constexpr auto subspan(Iterator begin, Iterator end) const {
             XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont belong to this span to make a subspan");
             XTD_DEBUG_VERIFY(end >= derived().begin() && end <= derived().end(), "using iterators that dont belong to this span to make a subspan");
             XTD_DEBUG_VERIFY(begin <= end, "end iterator must be greater than or equal to the begin iterator");
@@ -41,19 +32,11 @@ namespace xtd::containers {
         }
 
         constexpr auto subspan(SizeType pos, SizeType size) const { return subspan(derived().begin() + pos, derived().begin() + pos + size); }
-        constexpr auto subspan(SizeType pos, SizeType size) { return subspan(derived().begin() + pos, derived().begin() + pos + size); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType>
+        constexpr auto subspan(Iterator begin, SizeType size) const { return subspan(begin, begin + size); }
 
-        constexpr auto subspan(ConstIteratorType begin, SizeType size) const { return subspan(begin, begin + size); }
-        constexpr auto subspan(ConstIteratorType begin, SizeType size) { return subspan(begin, begin + size); }
-
-        template<SizeType size>
-        constexpr auto subspan(ConstIteratorType begin) const {
-            XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont blong to this span to make a subspan");
-            XTD_DEBUG_VERIFY(derived().begin() + size <= derived().end(), "out of bounds size while trying to make a subspan");
-            return Span<const ValueType, size>(begin); 
-        }
-        template<SizeType size>
-        constexpr auto subspan(ConstIteratorType begin) {
+        template<SizeType size, typename Iterator> requires std::same_as<Iterator, ConstIteratorType>
+        constexpr auto subspan(Iterator begin) const {
             XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont blong to this span to make a subspan");
             XTD_DEBUG_VERIFY(derived().begin() + size <= derived().end(), "out of bounds size while trying to make a subspan");
             return Span<ValueType, size>(begin); 
@@ -62,35 +45,94 @@ namespace xtd::containers {
         template<SizeType size>
         constexpr auto subspan(SizeType pos) const { return subspan<size>(derived().begin() + pos); }
         template<SizeType size>
-        constexpr auto subspan(SizeType pos) { return subspan<size>(derived().begin() + pos); }
+        constexpr auto subspan() const { return subspan<size>(derived().begin()); }
+        constexpr auto subspan() const { return Span<ValueType>(derived().begin(), derived().end()); }
 
-        constexpr auto subspan() const { return Span<const ValueType>(derived().begin(), derived().end()); }
+        //splits and returns the left size
+        constexpr auto left(SizeType pos) const { return Span<ValueType>(derived().begin(), derived().begin() + pos); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType>
+        constexpr auto left(Iterator end) const { return Span<ValueType>(derived().begin(), end); }
+
+        //splits and returns the right size
+        constexpr auto right(SizeType pos) const { return Span<ValueType>(derived().begin() + pos, derived().end()); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType>
+        constexpr auto right(Iterator begin) const { return Span<ValueType>(begin, derived().end()); }
+
+        //returns a pair of subspans
+        constexpr auto split(SizeType pos) const { return Pair<Span<ValueType>, Span<ValueType>>(left(pos), right(pos)); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType>
+        constexpr auto split(Iterator middle) const { return Pair<Span<ValueType>, Span<ValueType>>(left(middle), right(middle)); }
+    };
+
+    // This is bolted on the owner of the subspan data, just adds non const overloads
+    template<typename Derived, typename T, typename S, typename I, typename IC, typename... Bases>
+    class SpanFunctionsFull : public SpanFunctionsConst<Derived, const T, S, IC, Bases...> {
+    private:
+        constexpr Derived& derived() { return *static_cast<Derived*>(this); }
+    public:
+        using ValueType = T;
+        using SizeType = S;
+        using IteratorType = I;
+        using ConstIteratorType = IC;
+        using ConstBase = SpanFunctionsConst<Derived, const T, S, IC, Bases...>;
+
+        using ConstBase::subspan;
+        using ConstBase::left;
+        using ConstBase::right;
+        using ConstBase::split;
+
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType> || std::same_as<Iterator, IteratorType>
+        constexpr auto subspan(Iterator begin, Iterator end) {
+            XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont belong to this span to make a subspan is UB");
+            XTD_DEBUG_VERIFY(end >= derived().begin() && end <= derived().end(), "using iterators that dont belong to this span to make a subspan is UB");
+            XTD_DEBUG_VERIFY(begin <= end, "end iterator must be greater than or equal to the begin iterator");
+            return Span<ValueType>(derived().begin() + (begin - derived().begin()), derived().begin() + (end - derived().begin())); 
+        }
+
+        constexpr auto subspan(SizeType pos, SizeType size) { return subspan(derived().begin() + pos, derived().begin() + pos + size); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType> || std::same_as<Iterator, IteratorType>
+        constexpr auto subspan(Iterator begin, SizeType size) { return subspan(begin, begin + size); }
+
+        template<SizeType size, typename Iterator> requires std::same_as<Iterator, ConstIteratorType> || std::same_as<Iterator, IteratorType>
+        constexpr auto subspan(Iterator begin) {
+            XTD_DEBUG_VERIFY(begin >= derived().begin() && begin <= derived().end(), "using iterators that dont blong to this span to make a subspan");
+            XTD_DEBUG_VERIFY(derived().begin() + size <= derived().end(), "out of bounds size while trying to make a subspan");
+            return Span<ValueType, size>(derived().begin() + (begin - derived().begin())); 
+        }
+
+        template<SizeType size>
+        constexpr auto subspan(SizeType pos) { return subspan<size>(derived().begin() + pos); }
+        template<SizeType size>
+        constexpr auto subspan() { return subspan<size>(derived().begin()); }
         constexpr auto subspan() { return Span<ValueType>(derived().begin(), derived().end()); }
 
         //splits and returns the left size
-        constexpr auto left(SizeType pos) const { return Span<const ValueType>(derived().begin(), derived().begin() + pos); }
-        constexpr auto left(ConstIteratorType end) const { return Span<const ValueType>(derived().begin(), end); }
+        constexpr auto left(SizeType pos) { return Span<ValueType>(derived().begin(), derived().begin() + pos); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType> || std::same_as<Iterator, IteratorType>
+        constexpr auto left(Iterator end) { return Span<ValueType>(derived().begin(), derived().begin() + (end - derived().begin())); }
 
         //splits and returns the right size
-        constexpr auto right(SizeType pos) const { return Span<const ValueType>(derived().begin() + pos, derived().end()); }
-        constexpr auto right(ConstIteratorType begin) const { return Span<const ValueType>(begin, derived().end()); }
+        constexpr auto right(SizeType pos) { return Span<ValueType>(derived().begin() + pos, derived().end()); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType> || std::same_as<Iterator, IteratorType>
+        constexpr auto right(Iterator begin) { return Span<ValueType>(derived().begin() + (begin - derived().begin()), derived().end()); }
 
         //returns a pair of subspans
-        constexpr auto split(SizeType pos) const { return Pair(left(pos), right(pos)); }
-        constexpr auto split(ConstIteratorType middle) const { return Pair(left(middle), right(middle)); }
-
+        constexpr auto split(SizeType pos) { return Pair(left(pos), right(pos)); }
+        template<typename Iterator> requires std::same_as<Iterator, ConstIteratorType> || std::same_as<Iterator, IteratorType>
+        constexpr auto split(Iterator middle) { return Pair(left(middle), right(middle)); }
     };
 
     template<typename T, size_t _size>
-    class Span : public SpanFunctions<Span<T, _size>, T, size_t, ContiguousIteratorBase<const T>> {
+    class Span : public SpanFunctionsConst<Span<T, _size>, T, size_t, const T*> {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
-        using IteratorType = ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = ContiguousIteratorBase<const ValueType>;
-        using Self = Span<T, spanDynamicSize>;
-        using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
+        using ConstPointerType = const ValueType*;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
+        using Self = Span<T, _size>;
+        using Base = SpanFunctionsConst<Self, ValueType, SizeType, ConstIteratorType>;
 
     private:
         ValueType* _begin = nullptr;
@@ -103,8 +145,10 @@ namespace xtd::containers {
         constexpr Span& operator=(const Span&) noexcept = default;
         constexpr Span& operator=(Span&&) noexcept = default;
 
-        template<ArrayContainerType C>
+        template<ArrayContainerType C> requires (std::is_const_v<ValueType>)
         constexpr Span(const C& other) noexcept requires(C::size() == _size) : _begin(other.data()) {}
+        template<ArrayContainerType C> requires (!std::is_const_v<ValueType>)
+        constexpr Span(C& other) noexcept requires(C::size() == _size) : _begin(other.data()) {}
 
         template<std::size_t size> requires(size >= _size)
         constexpr Span(ValueType (&data)[size]) noexcept : _begin(data) {}
@@ -141,15 +185,16 @@ namespace xtd::containers {
     static_assert(ArrayContainerType<Span<int, 1>>, "Sized Span must satisfy ArrayContainerType");
 
     template<typename T>
-    class Span<T, spanDynamicSize> : public SpanFunctions<Span<T, spanDynamicSize>, T, size_t, ContiguousIteratorBase<const T>> {
+    class Span<T, spanDynamicSize> : public SpanFunctionsConst<Span<T, spanDynamicSize>, T, size_t, const T*> {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
-        using IteratorType = ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = ContiguousIteratorBase<const ValueType>;
+        using ConstPointerType = const ValueType*;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
         using Self = Span<T, spanDynamicSize>;
-        using Base = SpanFunctions<Self, ValueType, SizeType, ConstIteratorType>;
+        using Base = SpanFunctionsConst<Self, ValueType, SizeType, ConstIteratorType>;
 
     private:
         ValueType* _begin = nullptr;
@@ -164,10 +209,12 @@ namespace xtd::containers {
         constexpr Span& operator=(Span&&) noexcept = default;
 
         template<ContiguousContainerType C>
+        constexpr Span(C& other) noexcept : _begin(other.data()), _end(_begin + other.size()) {}
+        template<ContiguousContainerType C>
         constexpr Span(const C& other) noexcept : _begin(other.data()), _end(_begin + other.size()) {}
 
-        template<ContiguousIteratorType IteratorT>
-        constexpr Span(IteratorT begin, IteratorT end) noexcept : _begin(begin), _end(end) {}
+        template<typename Iterator> requires (std::same_as<Iterator, IteratorType> || std::same_as<Iterator, ConstIteratorType>)
+        constexpr Span(Iterator begin, Iterator end) noexcept : _begin(begin), _end(end) {}
     
         constexpr Span(PointerType begin, SizeType size) noexcept : _begin(begin), _end(begin + size) {}
 

@@ -149,17 +149,18 @@ namespace xtd::memory {
 
 
     template<typename T, xtd::allocators::DeallocatorT D>
-    class UniquePtr<T[], D> : public xtd::containers::SpanFunctions<UniquePtr<T[], D>, T, size_t, xtd::containers::ContiguousIteratorBase<const T>>  {
+    class UniquePtr<T[], D> : public xtd::containers::SpanFunctionsFull<UniquePtr<T[], D>, T, size_t, T*, const T*>  {
     public:
         using ValueType = T;
         using SizeType = size_t;
         using PointerType = ValueType*;
+        using ConstPointerType = const ValueType*;
         using DeallocatorType = D;
         using AllocatorType = typename DeallocatorType::Allocator;
         using Self = UniquePtr<ValueType[], DeallocatorType>;
 
-        using IteratorType = xtd::containers::ContiguousIteratorBase<ValueType>;
-        using ConstIteratorType = xtd::containers::ContiguousIteratorBase<const ValueType>;
+        using IteratorType = PointerType;
+        using ConstIteratorType = ConstPointerType;
 
         struct RawParts {
             PointerType begin;
