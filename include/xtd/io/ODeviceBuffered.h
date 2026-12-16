@@ -2,6 +2,7 @@
 #include "xtd/StdHeaders.h"
 
 #include "xtd/containers/Span.h"
+#include "xtd/containers/Array.h"
 #include "xtd/platform/Utilities.h"
 #include "xtd/utility/Functions.h"
 #include "xtd/io/IODevice.h"
@@ -14,6 +15,8 @@ namespace xtd::io {
 	public:
 		using ODeviceType = OD;
 		using WriteResult = typename ODeviceType::WriteResult;
+		using HandleType = xtd::platform::HandleType;
+
 	private:
 		ODeviceType _out;
 		xtd::containers::Array<uint8_t, _bufferSize> buffer;
@@ -26,33 +29,37 @@ namespace xtd::io {
 
         ODeviceBuffered(ODeviceBuffered&&) noexcept = default;
         ODeviceBuffered& operator=(ODeviceBuffered&&) noexcept = default;
-        ODeviceBuffered(const ODeviceBuffered&) noexcept = delete;
-        ODeviceBuffered& operator=(const ODeviceBuffered&) noexcept = delete;
+        ODeviceBuffered(const ODeviceBuffered&) noexcept = default;
+        ODeviceBuffered& operator=(const ODeviceBuffered&) noexcept = default;
 
 		// returns WriteResult::Ok on success and size_t is 0 unless a flush occurred
-		// if res != WriteResult::Ok returns successfully written bytes, which match the bytes consumed from data exactly
-		xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<uint8_t> data) noexcept {
-			auto left = buffer.size() - commited;
+		// if res != WriteResult::Ok returns successfully flushed bytes
+		xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<const uint8_t> data) noexcept {
+			auto remaining = buffer.size() - commited;
 			size_t written = 0;
-			while(data.size() > left) {
-				xtd::utility::memcpy(data.begin().data(), data.begin().data() + left, buffer.data() + commited);
-				data = data.right(left);
-				commited += buffer.size();
-				left -= buffer.size();
+			while(data.size() > remaining) {
+				xtd::utility::memcpy(data.begin(), data.begin() + remaining, buffer.begin() + commited);
+				data = data.right(remaining);
+				commited += remaining;
+				remaining = 0;
 				auto [res, bytes] = flush();
 				written += bytes;
+				remaining += bytes;
 				commited -= bytes;
-				left += bytes;
 				if(res != WriteResult::Ok) return {res, written};
 			}
-			xtd::utility::memcpy(data.begin().data(), data.end().data(), buffer.data() + commited);
+			xtd::utility::memcpy(data.begin(), data.end(), buffer.begin() + commited);
 			commited += data.size();
 			return {WriteResult::Ok, written};
 		}
 
 		xtd::containers::Pair<WriteResult, size_t> flush() noexcept {
-			return _out.write(xtd::containers::Span<uint8_t>(buffer.data(), commited));
+			auto res = _out.write(xtd::containers::Span<const uint8_t>(buffer.begin(), commited));
+			commited = 0;
+			return res;
 		}
+
+		HandleType handle() const { return _out.handle(); }
 	};
 }
 

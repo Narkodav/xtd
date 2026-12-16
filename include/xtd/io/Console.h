@@ -7,7 +7,7 @@
 
 namespace xtd::io {
 
-	// Buffered thread safe wrapper for out devices
+    // The complete console implementation
 	class Console {
     public:
         using WriteResult = xtd::platform::WriteResult;
@@ -31,8 +31,9 @@ namespace xtd::io {
         }
 
         xtd::containers::Pair<ReadResult, size_t> read(xtd::containers::Span<uint8_t> buff) noexcept { return _console.read(buff); }
-		xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<uint8_t> data) noexcept { return _console.write(data); }
-		xtd::containers::Pair<WriteResult, size_t> error(xtd::containers::Span<uint8_t> data) noexcept { return _console.error(data); }
+        xtd::containers::Pair<ReadResult, size_t> readExact(xtd::containers::Span<uint8_t> buff) noexcept { return _console.readExact(buff); }
+		xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<const uint8_t> data) noexcept { return _console.write(data); }
+		xtd::containers::Pair<WriteResult, size_t> error(xtd::containers::Span<const uint8_t> data) noexcept { return _console.error(data); }
 		xtd::containers::Pair<WriteResult, size_t> flush() noexcept { return _console.flush(); }
 
         // template<xtd::utility::CharDeductibleStringLike Str, typename... Args>
@@ -42,6 +43,6 @@ namespace xtd::io {
         // }
 	};
 
-    Console& console = Console::getInstance();
+    inline Console& console = Console::getInstance();
 }
 

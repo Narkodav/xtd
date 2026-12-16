@@ -75,6 +75,9 @@ test_sources = files(
 
     # utility
     'tests/xtd/utility/Format.cpp',
+
+    # io
+    'tests/xtd/io/FileDevice.cpp',
 )
 inc = include_directories('include')
 

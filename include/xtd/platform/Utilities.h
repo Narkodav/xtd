@@ -1,10 +1,10 @@
 #pragma once
+#include "xtd/StdHeaders.h"
 #include "xtd/Macros.h"
 #include "xtd/platform/Macros.h"
-
-#include <atomic>
-
 #include "xtd/time/Duration.h"
+#include "xtd/utility/Flag.h"
+#include "xtd/containers/Pair.h"
 
 namespace xtd::platform {
     enum class WaitResult  { Woken = 0, NotEqual, TimedOut, InvalidArgument, BadAddress, NoMemory, NotSupported, PermissionDenied, Unknown };
@@ -104,13 +104,199 @@ namespace xtd::platform {
         uint32_t osError; return read(handle, buf, count, readBytes, osError); 
     }
 
-#ifdef XTD_PLATFORM_WINDOWS
+    // Read and write at an offset in a seekable object
+    // The global position of the handle is left at offset on windows and not affected on posix
+    XTD_API WriteResult writeAt(HandleType handle, uint64_t offset, const void* buf, size_t count, size_t& writtenBytes, uint32_t& osError) noexcept;
+    XTD_API ReadResult readAt(HandleType handle, uint64_t offset, void* buf, size_t count, size_t& readBytes, uint32_t& osError) noexcept;
+
+    inline WriteResult writeAt(HandleType handle, uint64_t offset, const void* buf, size_t count, size_t& writtenBytes) noexcept { 
+        uint32_t osError; return writeAt(handle, offset, buf, count, writtenBytes, osError); 
+    }
+    inline ReadResult readAt(HandleType handle, uint64_t offset, void* buf, size_t count, size_t& readBytes) noexcept { 
+        uint32_t osError; return readAt(handle, offset, buf, count, readBytes, osError); 
+    }
+
     XTD_API HandleType getInputHandle() noexcept;
     XTD_API HandleType getOutputHandle() noexcept;
     XTD_API HandleType getErrorHandle() noexcept;
+    XTD_API HandleType getInvalidHandle() noexcept;
+
+    enum class OpenHandleResult {
+        Ok = 0,
+        FileNotFound,
+        PathNotFound, // Parent directory doesnt exist
+        AccessDenied,
+        SharingViolation,
+        FileExists,
+        InvalidFlags, // Non os API error, invalid combination of flags, possibly because using truncating mode with read only flags
+        Unknown
+    };
+
+    enum class OpenHandleBits : uint64_t {
+        Read = 1,
+        Write = 2,
+        ReadWrite = Read | Write
+    };
+
+    // Windows disposition toggle makes expressing invalid flag combinations impossible
+    enum class OpenHandleMode {
+        OpenExisting,      // fail if missing
+        OpenOrCreate,      // open, or create if missing
+        CreateNew,         // create, fail if it exists
+        CreateOrTruncate,  // create, or truncate if it exists
+        TruncateExisting,  // truncate, fail if missing
+    };
+}
+
+namespace xtd::utility {
+    template<>
+    struct FlagRegistry<xtd::platform::OpenHandleBits> {};
+}
+
+namespace xtd::platform {
+
+    using OpenHandleFlags = xtd::utility::Flags<OpenHandleBits>;
+
+#if defined(XTD_PLATFORM_WINDOWS)
+    using NativeCharType = wchar_t;
 #else
-    XTD_API HandleType getInputHandle() noexcept;
-    XTD_API HandleType getOutputHandle() noexcept;
-    XTD_API HandleType getErrorHandle() noexcept;
+    using NativeCharType = char;
 #endif
+    // Windows filenames are double word (2 byte) code points, that may or may not be valid UTF16
+    // Reasoning about filename validity is passed to a higher level parser
+    XTD_API OpenHandleResult openHandle(HandleType& dst, OpenHandleFlags flags, OpenHandleMode mode, const NativeCharType* name, uint32_t& osError) noexcept;
+
+    inline OpenHandleResult openHandle(HandleType& dst, OpenHandleFlags flags, OpenHandleMode mode, const NativeCharType* name) noexcept { 
+        uint32_t osError; return openHandle(dst, flags, mode, name, osError); 
+    }
+
+    enum class CloseHandleResult {
+        Ok,
+        InvalidHandle,
+        NoSpace,       // deferred write failed: disk full or quota exceeded
+        IoError,       // deferred write failed: I/O error
+        Unknown,
+    };
+
+    XTD_API CloseHandleResult closeHandle(HandleType handle, uint32_t& osError) noexcept;
+    inline CloseHandleResult closeHandle(HandleType handle) noexcept { 
+        uint32_t osError; return closeHandle(handle, osError); 
+    }
+
+    enum class SetHandlePointerResult {
+        Ok,
+        InvalidHandle,
+        InvalidArgument, // invalid mode argument
+        Overflow,        // integer overflow, position cannot hold the resulting offset
+        NotFile,         // Handle is to a pipe, socket or fifo object
+        Unknown
+    };
+
+    enum class SetHandlePointerMode : uint64_t {
+        Offset,     // Sets the position to current position plus specified value
+        Begin,      // Sets the position to start of file plus specified value
+        End,        // Sets the position to end of file plus specified value
+    };
+
+    XTD_API SetHandlePointerResult setHandlePointer(HandleType handle, SetHandlePointerMode mode, int64_t offset, uint64_t& position, uint32_t& osError) noexcept;
+    inline SetHandlePointerResult setHandlePointer(HandleType handle, SetHandlePointerMode mode, int64_t offset, uint64_t& position) noexcept { 
+        uint32_t osError; return setHandlePointer(handle, mode, offset, position, osError); 
+    }
+
+    enum class HandleSizeResult {
+        Ok,
+        InvalidHandle,
+        InvalidArgument,
+        AccessDenied,
+        FileNotFound,
+        Overflow,
+        Unknown,
+    };
+
+    XTD_API HandleSizeResult handleSize(HandleType handle, size_t& size, uint32_t& osError) noexcept;
+    inline HandleSizeResult handleSize(HandleType handle, size_t& size) noexcept { 
+        uint32_t osError; return handleSize(handle, size, osError); 
+    }
+
+    // Filesystem manipulation
+    enum class DeleteFileResult {
+        Ok,
+        FileNotFound,
+        AccessDenied,
+        Busy,
+        IoError,
+        IsDirectory,
+        Unknown
+    };
+
+    XTD_API DeleteFileResult deleteFile(const NativeCharType* name, uint32_t& osError) noexcept;
+    inline DeleteFileResult deleteFile(const NativeCharType* name) noexcept { uint32_t osError; return deleteFile(name, osError); }
+
+    enum class GetPathInfoResult {
+        Ok,
+        FileNotFound,
+        AccessDenied,
+        InvalidName,
+        InvalidArgument,
+        Unknown
+    };
+
+    enum class PathType {
+        File,
+        Directory,
+        Symlink,      // POSIX symlink, Windows symlink, WSL symlink
+        BlockDevice,  // POSIX; WSL on Windows
+        CharDevice,   // POSIX; WSL on Windows
+        Fifo,         // POSIX; WSL on Windows
+        Socket,       // POSIX; AF_UNIX on Windows
+        Junction,     // Windows only
+        AppExecLink,  // Windows only (WindowsApps execution aliases)
+        Other
+    };
+
+    struct PathInfo {
+        PathType type;
+        uint64_t size;
+        xtd::time::NanoSecond<> lastAccessTime;
+        xtd::time::NanoSecond<> lastWriteTime;
+    };
+
+    XTD_API GetPathInfoResult getPathInfo(const NativeCharType* name, PathInfo& info, uint32_t& osError) noexcept;
+    inline GetPathInfoResult getPathInfo(const NativeCharType* name, PathInfo& info) noexcept { uint32_t osError; return getPathInfo(name, info, osError); }
+
+    enum class RenamePathResult {
+        Ok,
+        FileNotFound,
+        AccessDenied,
+        InvalidName,
+        InvalidArgument,
+        Unknown
+    };
+    
+    XTD_API RenamePathResult renamePath(const NativeCharType* name, const NativeCharType* newName, uint32_t& osError) noexcept;
+    inline RenamePathResult renamePath(const NativeCharType* name, const NativeCharType* newName) noexcept { uint32_t osError; return renamePath(name, newName, osError); }
+
+    enum class CreateDirectoryResult {
+        Ok,
+        PathNotFound,
+        AlreadyExists,
+        AccessDenied,
+        InvalidName,
+        Unknown
+    };
+    
+    XTD_API CreateDirectoryResult createDirectory(const NativeCharType* name, uint32_t& osError) noexcept;
+    inline CreateDirectoryResult createDirectory(const NativeCharType* name) noexcept { uint32_t osError; return createDirectory(name, osError); }
+
+    enum class RemoveDirectoryResult {
+        Ok,
+        PathNotFound,
+        AccessDenied,
+        InvalidName,
+        Unknown
+    };
+    
+    XTD_API RemoveDirectoryResult removeDirectory(const NativeCharType* name, uint32_t& osError) noexcept;
+    inline RemoveDirectoryResult removeDirectory(const NativeCharType* name) noexcept { uint32_t osError; return removeDirectory(name, osError); }
+
 }

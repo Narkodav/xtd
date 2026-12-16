@@ -1,5 +1,4 @@
 #pragma once
-#include "Functions.h"
 #include "xtd/StdHeaders.h"
 #include "xtd/containers/Array.h"
 #include "xtd/containers/StringView.h"
@@ -11,7 +10,7 @@
 #include "xtd/utility/UTFUtils.h"
 #include "xtd/utility/IntString.h"
 #include "xtd/utility/FloatString.h"
-#include <concepts>
+#include "xtd/utility/Functions.h"
 
 namespace xtd::utility::detail {
 

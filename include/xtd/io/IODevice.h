@@ -13,11 +13,11 @@ namespace xtd::io {
     concept IDeviceT = requires(ID d, xtd::containers::Span<uint8_t> buf) {
         typename ID::ReadResult;
         { d.read(buf) } -> std::same_as<xtd::containers::Pair<typename ID::ReadResult, size_t>>;
+        { d.readExact(buf) } -> std::same_as<xtd::containers::Pair<typename ID::ReadResult, size_t>>;
     };
 
     template<typename IOD>
     concept IODeviceT = ODeviceT<IOD> && IDeviceT<IOD>;
-
 
 	// A wrapper around the platform read and write methods, very cheap to construct
     // Caches the handle, so if the handle can be overridden - reconstruct
@@ -25,6 +25,7 @@ namespace xtd::io {
     public:
         using WriteResult = xtd::platform::WriteResult;
         using ReadResult = xtd::platform::ReadResult;
+        using HandleType = xtd::platform::HandleType;
 
 	private:
 		xtd::platform::HandleType _handle;
@@ -34,35 +35,46 @@ namespace xtd::io {
 		
         IODevice(IODevice&&) noexcept = default;
         IODevice& operator=(IODevice&&) noexcept = default;
-        IODevice(const IODevice&) noexcept = delete;
-        IODevice& operator=(const IODevice&) noexcept = delete;
+        IODevice(const IODevice&) noexcept = default;
+        IODevice& operator=(const IODevice&) noexcept = default;
 
-        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<uint8_t> buf) noexcept {
+        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<const uint8_t> buf) noexcept {
             size_t writtenBytes = 0;
-            WriteResult res;
+            WriteResult res = WriteResult::Ok;
             size_t w;
-            do {
+            while(!buf.empty() && res == WriteResult::Ok) {
                 res = xtd::platform::write(_handle, buf.data(), buf.size(), w);
                 writtenBytes += w;
-            } while(writtenBytes < buf.size() && res == WriteResult::Ok);
+                buf = buf.right(w);
+            }
             return {res, writtenBytes};
         }
 
         xtd::containers::Pair<ReadResult, size_t> read(xtd::containers::Span<uint8_t> buf) noexcept {
             size_t readBytes = 0;
-            ReadResult res;
-            size_t r;
-            do {
-                res = xtd::platform::read(_handle, buf.data(), buf.size(), r);
-                readBytes += r;
-            } while(readBytes < buf.size() && res == ReadResult::Ok);
+            ReadResult res = xtd::platform::read(_handle, buf.data(), buf.size(), readBytes);
             return {res, readBytes};
         }
+
+        xtd::containers::Pair<ReadResult, size_t> readExact(xtd::containers::Span<uint8_t> buf) noexcept {
+            size_t readBytes = 0, r = 0;
+            ReadResult res = ReadResult::Ok;
+            while(!buf.empty() && res == ReadResult::Ok) {
+                xtd::containers::tie(res, r) = read(buf);
+                readBytes += r;
+                buf = buf.right(r);
+            }
+            return {res, readBytes};
+        }
+
+        HandleType handle() const { return _handle; }
 	};
 
     class IDevice {
     public:
         using ReadResult = IODevice::ReadResult;
+        using HandleType = xtd::platform::HandleType;
+
 	private:
 		IODevice _device;
 	public:
@@ -70,17 +82,21 @@ namespace xtd::io {
 		
         IDevice(IDevice&&) noexcept = default;
         IDevice& operator=(IDevice&&) noexcept = default;
-        IDevice(const IDevice&) noexcept = delete;
-        IDevice& operator=(const IDevice&) noexcept = delete;
+        IDevice(const IDevice&) noexcept = default;
+        IDevice& operator=(const IDevice&) noexcept = default;
 
         xtd::containers::Pair<ReadResult, size_t> read(xtd::containers::Span<uint8_t> buf) noexcept { return _device.read(buf); }
+        xtd::containers::Pair<ReadResult, size_t> readExact(xtd::containers::Span<uint8_t> buf) noexcept { return _device.readExact(buf); }
 
         static auto standardIn() noexcept { return IDevice(xtd::platform::getInputHandle()); }
+        HandleType handle() const { return _device.handle(); }
 	};
 
     class ODevice {
     public:
         using WriteResult = IODevice::WriteResult;
+        using HandleType = xtd::platform::HandleType;
+
 	private:
 		IODevice _device;
 	public:
@@ -88,60 +104,71 @@ namespace xtd::io {
 		
         ODevice(ODevice&&) noexcept = default;
         ODevice& operator=(ODevice&&) noexcept = default;
-        ODevice(const ODevice&) noexcept = delete;
-        ODevice& operator=(const ODevice&) noexcept = delete;
+        ODevice(const ODevice&) noexcept = default;
+        ODevice& operator=(const ODevice&) noexcept = default;
 
-        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<uint8_t> buf) noexcept { return _device.write(buf); }
+        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<const uint8_t> buf) noexcept { return _device.write(buf); }
 
         static auto standardOut() noexcept { return ODevice(xtd::platform::getOutputHandle()); }
         static auto standardErr() noexcept { return ODevice(xtd::platform::getErrorHandle()); }
+        HandleType handle() const { return _device.handle(); }
 	};
 
-    class ConsoleOutDevice {
+    class StandardOutDevice {
     public:
         using WriteResult = ODevice::WriteResult;
+        using HandleType = xtd::platform::HandleType;
+
 	private:
 		ODevice _device;
 	public:
-		ConsoleOutDevice() noexcept : _device(ODevice::standardOut()) {}
+		StandardOutDevice() noexcept : _device(ODevice::standardOut()) {}
 		
-        ConsoleOutDevice(ConsoleOutDevice&&) noexcept = default;
-        ConsoleOutDevice& operator=(ConsoleOutDevice&&) noexcept = default;
-        ConsoleOutDevice(const ConsoleOutDevice&) noexcept = delete;
-        ConsoleOutDevice& operator=(const ConsoleOutDevice&) noexcept = delete;
+        StandardOutDevice(StandardOutDevice&&) noexcept = default;
+        StandardOutDevice& operator=(StandardOutDevice&&) noexcept = default;
+        StandardOutDevice(const StandardOutDevice&) noexcept = default;
+        StandardOutDevice& operator=(const StandardOutDevice&) noexcept = default;
 
-        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<uint8_t> buf) noexcept { return _device.write(buf); }
+        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<const uint8_t> buf) noexcept { return _device.write(buf); }
+        HandleType handle() const { return _device.handle(); }
     };
 
-    class ConsoleErrorDevice {
+    class StandardErrorDevice {
     public:
         using WriteResult = ODevice::WriteResult;
+        using HandleType = xtd::platform::HandleType;
+
 	private:
 		ODevice _device;
 	public:
-		ConsoleErrorDevice() noexcept : _device(ODevice::standardErr()) {}
+		StandardErrorDevice() noexcept : _device(ODevice::standardErr()) {}
 		
-        ConsoleErrorDevice(ConsoleErrorDevice&&) noexcept = default;
-        ConsoleErrorDevice& operator=(ConsoleErrorDevice&&) noexcept = default;
-        ConsoleErrorDevice(const ConsoleErrorDevice&) noexcept = delete;
-        ConsoleErrorDevice& operator=(const ConsoleErrorDevice&) noexcept = delete;
+        StandardErrorDevice(StandardErrorDevice&&) noexcept = default;
+        StandardErrorDevice& operator=(StandardErrorDevice&&) noexcept = default;
+        StandardErrorDevice(const StandardErrorDevice&) noexcept = default;
+        StandardErrorDevice& operator=(const StandardErrorDevice&) noexcept = default;
 
-        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<uint8_t> buf) noexcept { return _device.write(buf); }
+        xtd::containers::Pair<WriteResult, size_t> write(xtd::containers::Span<const uint8_t> buf) noexcept { return _device.write(buf); }
+        HandleType handle() const { return _device.handle(); }
     };
 
-    class ConsoleInDevice {
+    class StandardInDevice {
     public:
         using ReadResult = IDevice::ReadResult;
+        using HandleType = xtd::platform::HandleType;
+
 	private:
 		IDevice _device;
 	public:
-		ConsoleInDevice() noexcept : _device(IDevice::standardIn()) {}
+		StandardInDevice() noexcept : _device(IDevice::standardIn()) {}
 		
-        ConsoleInDevice(ConsoleInDevice&&) noexcept = default;
-        ConsoleInDevice& operator=(ConsoleInDevice&&) noexcept = default;
-        ConsoleInDevice(const ConsoleInDevice&) noexcept = delete;
-        ConsoleInDevice& operator=(const ConsoleInDevice&) noexcept = delete;
+        StandardInDevice(StandardInDevice&&) noexcept = default;
+        StandardInDevice& operator=(StandardInDevice&&) noexcept = default;
+        StandardInDevice(const StandardInDevice&) noexcept = default;
+        StandardInDevice& operator=(const StandardInDevice&) noexcept = default;
 
         xtd::containers::Pair<ReadResult, size_t> read(xtd::containers::Span<uint8_t> buf) noexcept { return _device.read(buf); }
+        xtd::containers::Pair<ReadResult, size_t> readExact(xtd::containers::Span<uint8_t> buf) noexcept { return _device.readExact(buf); }
+        HandleType handle() const { return _device.handle(); }
     };
 }
