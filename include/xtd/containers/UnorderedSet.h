@@ -1,5 +1,7 @@
 #pragma once
-#include "Traits.h"
+#include "xtd/StdHeaders.h"
+
+#include "xtd/containers/Traits.h"
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/containers/hashtables/RobinHoodTable.h"
 #include "xtd/containers/hashtables/SwissTable.h"

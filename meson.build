@@ -78,6 +78,10 @@ test_sources = files(
 
     # io
     'tests/xtd/io/FileDevice.cpp',
+
+    # filesystem
+    'tests/xtd/filesystem/PathViewWindows.cpp',
+    'tests/xtd/filesystem/PathViewPosix.cpp',
 )
 inc = include_directories('include')
 

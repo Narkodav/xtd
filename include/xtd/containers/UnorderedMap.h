@@ -1,8 +1,9 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/containers/hashtables/RobinHoodTable.h"
 #include "xtd/containers/hashtables/SwissTable.h"
 #include "xtd/containers/Pair.h"
-
 #include "xtd/containers/UnorderedSet.h"
 
 namespace xtd::containers {

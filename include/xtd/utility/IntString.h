@@ -5,7 +5,6 @@
 #include "xtd/utility/Traits.h"
 #include "xtd/utility/Functions.h"
 #include "xtd/math/Traits.h"
-#include <cstddef>
 
 // C string utilities
 namespace xtd::utility {

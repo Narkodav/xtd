@@ -1,11 +1,12 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/Slot.h"
 #include "xtd/Macros.h"
 #include "xtd/debug/Checks.h"
 #include "xtd/utility/Functions.h"
 #include "xtd/allocators/Traits.h"
-#include <limits>
 
 namespace xtd::containers {
 

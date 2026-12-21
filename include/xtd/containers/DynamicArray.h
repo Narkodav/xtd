@@ -1,4 +1,6 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
 #include "xtd/containers/Vector.h"
@@ -11,14 +13,10 @@
 #include "xtd/utility/Functions.h"
 #include "xtd/containers/Buffer.h"
 
-#include <concepts>
-#include <type_traits>
-#include <utility>
-
 namespace xtd::containers {
     
     template<typename T, typename Alloc = xtd::allocators::AllocatorNew>
-    class DynamicArray : public SpanFunctionsFull<DynamicArray<T, Alloc>, T, size_t, T*, const T*> {
+    class DynamicArray : public SpanFunctionsFull<DynamicArray<T, Alloc>, T, size_t, T*, const T*, ContiguousContainerTag> {
     public:
         using ValueType = T;
         using SizeType = size_t;

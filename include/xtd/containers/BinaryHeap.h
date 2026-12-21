@@ -1,7 +1,8 @@
 #pragma once
 #include "xtd/StdHeaders.h"
+
 #include "xtd/allocators/NewAllocators.h"
-#include "xtd/containers/Array.h"
+#include "xtd/containers/Traits.h"
 #include "xtd/containers/Span.h"
 #include "xtd/containers/Traits.h"
 #include "xtd/memory/Lifetime.h"
@@ -22,7 +23,7 @@ namespace xtd::containers {
     };
 
     template<typename T, BinaryHeapPolicyT P = BinaryHeapPolicy<DefaultMoreComparator<T>, xtd::allocators::AllocatorNew, GrowthPowerOfTwo>> 
-    class BinaryHeap : public SpanFunctionsFull<BinaryHeap<T, P>, T, size_t, T*, const T*> {
+    class BinaryHeap : public SpanFunctionsFull<BinaryHeap<T, P>, T, size_t, T*, const T*, ContiguousContainerTag> {
     public:
         using ValueType = T;
         using SizeType = size_t;

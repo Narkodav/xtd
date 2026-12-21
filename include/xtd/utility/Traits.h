@@ -1,7 +1,6 @@
 #pragma once
 #include "xtd/StdHeaders.h"
 #include "xtd/utility/Functions.h"
-#include <concepts>
 
 namespace xtd::utility {
     template <typename T>
@@ -84,5 +83,15 @@ namespace xtd::utility {
         static inline consteval bool hasQuietNaN() { return std::numeric_limits<T>::has_quiet_NaN; }
         static inline consteval bool hasSignalingNaN() { return std::numeric_limits<T>::has_signaling_NaN; }
     };
+
+    //Useful utility
+    template <typename T, template <typename...> typename Template>
+    inline constexpr bool isSpecializationOfImpl = false;
+
+    template <template <typename...> typename T, typename... Args>
+    inline constexpr bool isSpecializationOfImpl<T<Args...>, T> = true;
+
+    template <typename T, template <typename...> class Template>
+    concept SpecializationOf = isSpecializationOfImpl<std::remove_cvref_t<T>, Template>;
 }
 

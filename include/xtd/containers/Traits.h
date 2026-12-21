@@ -1,11 +1,10 @@
 #pragma once
-#include <concepts>
-#include <cstddef>
-#include <stdint.h>
-#include <type_traits>
-#include <utility>
+#include "xtd/StdHeaders.h"
 
 namespace xtd::containers {
+    struct ContiguousContainerTag {};
+    struct StaticContiguousContainerTag : public ContiguousContainerTag {};
+
     template<typename C>
     concept StdContiguousContainerType = requires(C c) {
         typename C::value_type;

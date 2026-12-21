@@ -1,5 +1,5 @@
 #pragma once
-#include "xtd/utility/Traits.h"
+#include "xtd/StdHeaders.h"
 
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
@@ -12,106 +12,9 @@
 #include "xtd/Macros.h"
 #include "xtd/utility/Functions.h"
 #include "xtd/utility/Traits.h"
+#include "xtd/utility/UTFUtils.h"
 
 namespace xtd::containers {
-    namespace detail {
-        // Copies [src, src + n) to dst, returns the end of the written range.
-        template<typename T>
-        constexpr T* copyRange(const T* src, size_t n, T* dst) {
-            xtd::utility::memcpy(src, src + n, dst);
-            return dst + n;
-        }
-    }
-
-    // ---------------------------------------------------------------- expression templates
-    template<typename L, typename R>
-    struct Concat : StringExprTag {
-        using ValueType = typename L::ValueType;
-        using Self = Concat<L, R>;
-        using Base = StringExprTag;
-        L l; R r;
-
-        Concat(const L& l_, const R& r_) : l(l_), r(r_) {}
-
-        constexpr size_t size() const { return l.size() + r.size(); }
-        constexpr ValueType* copy(ValueType* dst) const { return r.copy(l.copy(dst)); }
-    };
-
-    template<typename CharT>
-    struct ConcatLeaf;
-
-    template<xtd::utility::Character CharT>
-    struct ConcatLeaf<CharT> : StringExprTag {
-        using ValueType = std::remove_const_t<CharT>;
-        ValueType d;
-        constexpr ConcatLeaf(const ValueType& data) noexcept : d(data) {}
-        constexpr size_t size() const noexcept { return 1; }
-        constexpr const ValueType* data() const noexcept { return &d; }
-        constexpr ValueType* copy(ValueType* dst) const { *dst = d; return ++dst; }
-    };
-
-    template<typename CharT, size_t N>
-    struct ConcatLeaf<CharT[N]> : StringExprTag {
-        using ValueType = std::remove_const_t<CharT>;
-        const ValueType* d;
-        constexpr ConcatLeaf(const ValueType* data) noexcept : d(data) {}
-        constexpr size_t size() const noexcept { return N - 1; }
-        constexpr const ValueType* data() const noexcept { return d; }
-        constexpr ValueType* copy(ValueType* dst) const { return detail::copyRange(d, size(), dst); }
-    };
-
-    template<typename CharT>
-    struct ConcatLeaf<const CharT*> : StringExprTag {
-        using ValueType = std::remove_const_t<CharT>;
-        const ValueType* d;
-        size_t s;
-        constexpr ConcatLeaf(const ValueType* data) noexcept : d(data), s(xtd::utility::strlen(data)) {}
-        constexpr size_t size() const noexcept { return s; }
-        constexpr const ValueType* data() const noexcept { return d; }
-        constexpr ValueType* copy(ValueType* dst) const { return detail::copyRange(d, size(), dst); }
-    };
-
-    template<ContiguousViewContainerType Str>
-    struct ConcatLeaf<Str> : StringExprTag {
-        using ValueType = Str::ValueType;
-        const Str& str;
-        constexpr ConcatLeaf(const Str& s) noexcept : str(s) {}
-        constexpr size_t size() const noexcept { return str.size(); }
-        constexpr const ValueType* data() const noexcept { return str.data(); }
-        constexpr ValueType* copy(ValueType* dst) const { return detail::copyRange(data(), size(), dst); }
-    };
-
-    template<StdContiguousViewContainerType Str>
-    struct ConcatLeaf<Str> : StringExprTag {
-        using ValueType = Str::value_type;
-        const Str& str;
-        constexpr ConcatLeaf(const Str& s) noexcept : str(s) {}
-        constexpr size_t size() const noexcept { return str.size(); }
-        constexpr const ValueType* data() const noexcept { return str.data(); }
-        constexpr ValueType* copy(ValueType* dst) const { return detail::copyRange(data(), size(), dst); }
-    };
-
-    template<typename L, typename R>
-    struct ConcatLeaf<Concat<L, R>> : StringExprTag {
-        using ValueType = typename Concat<L, R>::ValueType;
-        Concat<L, R> c;
-        constexpr ConcatLeaf(const Concat<L, R>& exp) noexcept : c(exp) {}
-        constexpr size_t size() const noexcept { return c.size(); }
-        constexpr ValueType* copy(ValueType* dst) const { return c.copy(dst); }
-    };
-
-    template<typename U>
-    using Leaf = ConcatLeaf<std::remove_reference_t<U>>;
-
-    namespace detail {
-        template<typename T>
-        concept StringLikeImpl =
-            std::is_array_v<T> || std::is_pointer_v<T> || std::derived_from<T, StringExprTag> || xtd::utility::Character<T>;
-    }
-
-    template<typename T>
-    concept StringLike = detail::StringLikeImpl<std::remove_reference_t<T>>;
-
     // ---------------------------------------------------------------- policy
     template<xtd::allocators::AllocatorT A = xtd::allocators::AllocatorNew, GrowthStrategyT G = GrowthPowerOfTwo>
     struct StringPolicy {
@@ -128,7 +31,7 @@ namespace xtd::containers {
     // ---------------------------------------------------------------- string
     template<typename T, T _terminator = T(), typename P = StringPolicy<xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>
     class StringBase : public SpanFunctionsFull<StringBase<T, _terminator, P>, T, size_t, T*, const T*, 
-        StringFunctions<StringBase<T, _terminator, P>, T, size_t, const T*, StringExprTag>> {
+        StringFunctions<StringBase<T, _terminator, P>, T, size_t, const T*, StringTag>> {
     public:
         using ValueType = T;
         using SizeType = size_t;
@@ -143,7 +46,7 @@ namespace xtd::containers {
 
         using Self = StringBase<ValueType, _terminator, PolicyType>;
         using Base = SpanFunctionsFull<Self, ValueType, SizeType, IteratorType, ConstIteratorType, 
-            StringFunctions<Self, ValueType, SizeType, ConstIteratorType, StringExprTag>>;
+            StringFunctions<Self, ValueType, SizeType, ConstIteratorType, StringTag>>;
 
         using StringBaseTag = void;
 
@@ -203,12 +106,12 @@ namespace xtd::containers {
 
         template<StringLike U>
         constexpr StringBase(U&& arr) requires(std::is_default_constructible_v<Policy>) : _policy() {
-            initFrom(Leaf<std::remove_cvref_t<U>>(std::forward<U>(arr)));
+            initFrom(StringWrap<U>(std::forward<U>(arr)));
         }
 
         template<StringLike U>
         constexpr explicit StringBase(Policy&& policy, U&& arr) : _policy(std::move(policy)) {
-            initFrom(Leaf<std::remove_cvref_t<U>>(std::forward<U>(arr)));
+            initFrom(StringWrap<U>(std::forward<U>(arr)));
         }
 
         constexpr StringBase(SizeType size, ValueType val = ValueType()) requires(std::is_default_constructible_v<Policy>) : _policy() {
@@ -301,6 +204,12 @@ namespace xtd::containers {
             return _end - 1;
         }
 
+        constexpr IteratorType pushBackUnchecked(T c) {
+            *_end = c;
+            *(++_end) = _terminator;
+            return _end - 1;
+        }
+
         constexpr IteratorType popBack() {
             XTD_DEBUG_VERIFY(_end > _begin, "call to StringBase::popBack with zero size");
             *(--_end) = _terminator;
@@ -344,7 +253,7 @@ namespace xtd::containers {
 
         template<StringLike U>
         constexpr StringBase& append(U&& exp) {
-            Leaf<std::remove_cvref_t<U>> wrap(std::forward<U>(exp));
+            StringWrap<U> wrap(std::forward<U>(exp));
             auto oldSize = size();
             auto s = wrap.size() + oldSize;
             if(s > capacity()) relocate(growSize(capacity(), s));
@@ -362,10 +271,31 @@ namespace xtd::containers {
             return *this;
         }
 
+        template<typename IteratorT>
+        constexpr StringBase& append(IteratorT begin, IteratorT end) {
+            auto s = end - begin;
+            auto newSize = size() + s;
+            if(newSize > capacity()) relocate(growSize(capacity(), newSize));
+            xtd::utility::memcpy(begin, end, _end);
+            _end += s;
+            *_end = _terminator;
+            return *this;
+        }
+
+        template<typename IteratorT>
+        constexpr StringBase& appendUnchecked(IteratorT begin, IteratorT end) {
+            auto s = end - begin;
+            XTD_DEBUG_VERIFY(size() + s <= capacity(), "Unchecked append with no capacity to spare");
+            xtd::utility::memcpy(begin, end, _end);
+            _end += s;
+            *_end = _terminator;
+            return *this;
+        }
+
         // explicit copy
         template<StringLike U>
         constexpr StringBase& assign(U&& exp) {
-            Leaf<std::remove_cvref_t<U>> wrap(std::forward<U>(exp));
+            StringWrap<U> wrap(std::forward<U>(exp));
             prepareOverwrite(wrap.size());
             _end = wrap.copy(_begin);
             *_end = _terminator;
@@ -421,25 +351,6 @@ namespace xtd::containers {
         constexpr Policy& policy() { return _policy; }
         constexpr const Policy& policy() const { return _policy; }
 
-        constexpr int compare(StringViewBase<ValueType> str) const noexcept {
-            using U = std::conditional_t<sizeof(T) == 1, unsigned char, T>; // byte types: compare as unsigned like strcmp
-
-            const SizeType sizeL = size();
-            const SizeType sizeR = str.size();
-            auto end = data() + xtd::utility::min(sizeL, sizeR);
-            auto itL = data();
-            auto itR = str.data();
-
-            for(; itL != end; ++itL, ++itR) {
-                if(*itL != *itR) {
-                    const U a = static_cast<U>(*itL);
-                    const U b = static_cast<U>(*itR);
-                    return (a > b) - (a < b);
-                }
-            }
-            return (sizeL > sizeR) - (sizeL < sizeR);
-        }
-
         // Removes count chars from the end
         constexpr void removeSuffix(SizeType count) {
             XTD_DEBUG_VERIFY(count <= size(), "Cannot remove suffix bugger than StringBase size");
@@ -452,6 +363,70 @@ namespace xtd::containers {
             XTD_DEBUG_VERIFY(it <= end() && it >= begin(), "Iterator doesn't belong to this String");
             _end = it;
             *_end = _terminator;
+        }
+
+        constexpr void toUTF(xtd::containers::StringView str) {
+            clear();
+            reserve(str.size());
+            if constexpr(xtd::utility::UTF8Char<ValueType>) {
+                xtd::utility::memcpy(str.begin(), str.end(), begin()); // just copy
+            } else if constexpr(xtd::utility::UTF16Char<ValueType>) {
+                _end = xtd::utility::convertUTF8ToUTF16(str.begin(), str.end(), begin());
+            } else if constexpr(xtd::utility::UTF32Char<ValueType>) {
+                _end = xtd::utility::convertUTF8ToUTF32(str.begin(), str.end(), begin());
+            } else {
+                static_assert(false, "Unknown char type");
+            }
+        }
+
+        // Converts to native UTF width
+        constexpr void toUTF(xtd::containers::StringView8 str) {
+            clear();
+            reserve(str.size());
+            if constexpr(xtd::utility::UTF8Char<ValueType>) {
+                xtd::utility::memcpy(str.begin(), str.end(), begin()); // just copy
+                _end = _begin + str.size();
+            } else if constexpr(xtd::utility::UTF16Char<ValueType>) {
+                _end = xtd::utility::convertUTF8ToUTF16(str.begin(), str.end(), begin());
+            } else if constexpr(xtd::utility::UTF32Char<ValueType>) {
+                _end = xtd::utility::convertUTF8ToUTF32(str.begin(), str.end(), begin());
+            } else {
+                static_assert(false, "Unknown char type");
+            }
+        }
+
+        constexpr void toUTF(xtd::containers::StringView16 str) {
+            clear();
+            if constexpr(xtd::utility::UTF8Char<ValueType>) {
+                reserve(str.size() * 3); // Worst case reserve
+                _end = xtd::utility::convertUTF16ToUTF8(str.begin(), str.end(), begin());
+            } else if constexpr(xtd::utility::UTF16Char<ValueType>) {
+                reserve(str.size());
+                xtd::utility::memcpy(str.begin(), str.end(), begin());
+                _end = _begin + str.size();
+            } else if constexpr(xtd::utility::UTF32Char<ValueType>) {
+                reserve(str.size());
+                _end = xtd::utility::convertUTF16ToUTF32(str.begin(), str.end(), begin());
+            } else {
+                static_assert(false, "Unknown char type");
+            }
+        }
+
+        constexpr void toUTF(xtd::containers::StringView32 str) {
+            clear();
+            if constexpr(xtd::utility::UTF8Char<ValueType>) {
+                reserve(str.size() * 4); // Worst case reserve
+                _end = xtd::utility::convertUTF32ToUTF8(str.begin(), str.end(), begin());
+            } else if constexpr(xtd::utility::UTF16Char<ValueType>) {
+                reserve(str.size() * 2); // Worst case reserve
+                _end = xtd::utility::convertUTF32ToUTF16(str.begin(), str.end(), begin());
+            } else if constexpr(xtd::utility::UTF32Char<ValueType>) {
+                reserve(str.size());
+                xtd::utility::memcpy(str.begin(), str.end(), begin());
+                _end = _begin + str.size();
+            } else {
+                static_assert(false, "Unknown char type");
+            }
         }
 
     private:
@@ -512,25 +487,13 @@ namespace xtd::containers {
     template<typename Char, Char term, typename P, StringLike U>
     constexpr auto& operator+=(StringBase<Char, term, P>& l, U&& r) { return l.append(std::forward<U>(r)); }
 
-#define XTD_STRING_CMP_OP(op) \
-    template<StringLike L, StringLike R> constexpr bool operator op(const L& l, const R& r) noexcept { return l.compare(r) op 0; }
-    XTD_STRING_CMP_OP(==) XTD_STRING_CMP_OP(!=)
-    XTD_STRING_CMP_OP(<)  XTD_STRING_CMP_OP(>)
-    XTD_STRING_CMP_OP(<=) XTD_STRING_CMP_OP(>=)
-#undef XTD_STRING_CMP_OP
-
     template<StringLike L, StringLike R>
     constexpr auto operator+(const L& l, const R& r) {
-        return Concat<Leaf<L>, Leaf<R>>(Leaf<L>(l), Leaf<R>(r));
+        return StringConcat<StringWrap<L>, StringWrap<R>>(StringWrap<L>(l), StringWrap<R>(r));
     }
 
     using String = StringBase<char>;
-
-    // This is UTF, width is platform dependent - UTF16 on windows and UTF8 in POSIX
-    // Platform APIS generally expect this format
-    using WString = StringBase<wchar_t>;
-
-    // These are explicitly UTF and support Unicode specific functions
+    using StringW = StringBase<wchar_t>;
     using String8 = StringBase<char8_t>;
     using String16 = StringBase<char16_t>;
     using String32 = StringBase<char32_t>;

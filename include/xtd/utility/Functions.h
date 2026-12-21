@@ -136,7 +136,7 @@ namespace xtd::utility {
     }
 
     template<typename IteratorStr, typename IteratorPat>
-    constexpr IteratorStr findFirstOf(IteratorStr strBegin, IteratorStr strEnd, IteratorPat patternbegin, IteratorPat patternEnd) noexcept {
+    constexpr IteratorStr findAny(IteratorStr strBegin, IteratorStr strEnd, IteratorPat patternbegin, IteratorPat patternEnd) noexcept {
         for(auto strIt = strBegin; strIt < strEnd; ++strIt) {
             for(auto patternIt = patternbegin; patternIt < patternEnd; ++patternIt) {
                 if(*strIt == *patternIt) return strIt;
@@ -146,7 +146,7 @@ namespace xtd::utility {
     }
 
     template<typename IteratorStr, typename IteratorPat>
-    constexpr IteratorStr findLastOf(IteratorStr strBegin, IteratorStr strEnd, IteratorPat patternbegin, IteratorPat patternEnd) noexcept {
+    constexpr IteratorStr rfindAny(IteratorStr strBegin, IteratorStr strEnd, IteratorPat patternbegin, IteratorPat patternEnd) noexcept {
         for(auto strIt = strEnd - 1; strIt >= strBegin; --strIt) {
             for(auto patternIt = patternbegin; patternIt < patternEnd; ++patternIt) {
                 if(*strIt == *patternIt) return strIt;

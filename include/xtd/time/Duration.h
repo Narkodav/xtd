@@ -18,7 +18,10 @@ namespace xtd::time {
 
     public:
         constexpr Duration() = default;
-        constexpr Duration(const Duration&) = default;
+        constexpr Duration(const Duration&) noexcept = default;
+        constexpr Duration(Duration&&) noexcept = default;
+        constexpr Duration& operator=(const Duration&) noexcept = default;
+        constexpr Duration& operator=(Duration&&) noexcept = default;
 
         template<typename Rep2>
         requires (std::is_convertible_v<Rep2, ValueType> && !(std::is_floating_point_v<Rep2> && std::is_integral_v<ValueType>))

@@ -1,13 +1,10 @@
 #pragma once
-#include "xtd/containers/Array.h"
+#include "xtd/StdHeaders.h"
 
+#include "xtd/containers/Array.h"
 #include "xtd/debug/Checks.h"
 #include "xtd/utility/Functions.h"
 #include "xtd/Macros.h"
-
-#include <initializer_list>
-#include <type_traits>
-#include <utility>
 
 namespace xtd::utility {
     using U16Alias = uint16_t XTD_MAY_ALIAS;

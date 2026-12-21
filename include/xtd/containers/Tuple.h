@@ -1,8 +1,8 @@
 #pragma once
 #include "xtd/StdHeaders.h"
+
 #include "xtd/Macros.h"
 #include "xtd/utility/Functions.h"
-#include <type_traits>
 
 namespace xtd::containers {
 

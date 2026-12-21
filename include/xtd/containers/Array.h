@@ -1,15 +1,15 @@
 #pragma once
 #include "xtd/StdHeaders.h"
+
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/PointerIterators.h"
 #include "xtd/containers/Span.h"
-
 #include "xtd/debug/Checks.h"
 #include "xtd/utility/Functions.h"
 
 namespace xtd::containers {
     template<typename T, size_t _size, size_t _alignment = alignof(T)> requires(_size > 0)
-    class Array : public SpanFunctionsFull<Array<T, _size, _alignment>, T, size_t, T*, const T*> {
+    class Array : public SpanFunctionsFull<Array<T, _size, _alignment>, T, size_t, T*, const T*, StaticContiguousContainerTag> {
     public:
         static_assert(_alignment != 0 && (_alignment & (_alignment - 1)) == 0, "Alignment must be a power of two");
         using ValueType = T;

@@ -502,16 +502,16 @@ TYPED_TEST(StringBaseTest, RFind) {
 	EXPECT_EQ(s.rfind(STR("nope")), s.end());
 }
 
-TYPED_TEST(StringBaseTest, FindFirstOf) {
+TYPED_TEST(StringBaseTest, findAny) {
 	auto s = STR("hello world");
-	EXPECT_EQ(s.findFirstOf(STR("ow")), s.begin() + 4u);
-	EXPECT_EQ(s.findFirstOf(STR("xyz")), s.end());
+	EXPECT_EQ(s.findAny(STR("ow")), s.begin() + 4u);
+	EXPECT_EQ(s.findAny(STR("xyz")), s.end());
 }
 
-TYPED_TEST(StringBaseTest, FindLastOf) {
+TYPED_TEST(StringBaseTest, rfindAny) {
 	auto s = STR("hello world");
-	EXPECT_EQ(s.findLastOf(STR("lo")), s.begin() + 9u);
-	EXPECT_EQ(s.findLastOf(STR("xyz")), s.end());
+	EXPECT_EQ(s.rfindAny(STR("lo")), s.begin() + 9u);
+	EXPECT_EQ(s.rfindAny(STR("xyz")), s.end());
 }
 
 // TYPED_TEST(StringBaseTest, FindFirstNotOf) {

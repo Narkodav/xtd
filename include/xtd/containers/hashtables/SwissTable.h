@@ -1,4 +1,6 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/Array.h"
 #include "xtd/Macros.h"
@@ -7,10 +9,6 @@
 #include "xtd/utility/Functions.h"
 #include "xtd/allocators/Traits.h"
 #include "xtd/simd/Functions.h"
-
-#include <limits>
-#include <bit>
-#include <iostream>
 
 namespace xtd::containers {
 

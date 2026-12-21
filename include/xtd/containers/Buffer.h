@@ -1,7 +1,8 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
-#include "xtd/containers/Vector.h"
 #include "xtd/debug/Checks.h"
 #include "xtd/containers/Traits.h"
 #include "xtd/containers/PointerIterators.h"
@@ -10,13 +11,9 @@
 #include "xtd/Macros.h"
 #include "xtd/utility/Functions.h"
 
-#include <concepts>
-#include <type_traits>
-#include <utility>
-
 namespace xtd::containers {
     template<typename T, typename Alloc = xtd::allocators::AllocatorNew>
-    class Buffer : public SpanFunctionsFull<Buffer<T, Alloc>, T, size_t, T*, const T*> {
+    class Buffer : public SpanFunctionsFull<Buffer<T, Alloc>, T, size_t, T*, const T*, ContiguousContainerTag> {
     public:
         using ValueType = T;
         using SizeType = size_t;

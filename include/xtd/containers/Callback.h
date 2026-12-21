@@ -1,6 +1,5 @@
 #pragma once
-#include <type_traits>
-#include <utility>
+#include "xtd/StdHeaders.h"
 
 namespace xtd::containers {
     template <typename Signature>

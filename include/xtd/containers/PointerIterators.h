@@ -1,7 +1,7 @@
 #pragma once
-#include "xtd/containers/Traits.h"
+#include "xtd/StdHeaders.h"
 
-#include <iterator>
+#include "xtd/containers/Traits.h"
 
 namespace xtd::containers {
 

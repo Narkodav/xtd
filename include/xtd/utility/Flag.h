@@ -1,6 +1,5 @@
 #pragma once
 #include "xtd/StdHeaders.h"
-#include <type_traits>
 
 //Wrapper for a flag enum
 namespace xtd::utility {

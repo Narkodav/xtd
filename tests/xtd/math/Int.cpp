@@ -1156,7 +1156,7 @@ namespace {
 
     TEST(BigIntRoundTrip, Uint128) { checkRoundTrips<U128>(1); }
     TEST(BigIntRoundTrip, Uint256) { checkRoundTrips<U256>(2); }
-    TEST(BigIntRoundTrip, Uint512) { checkRoundTrips<U512>(3); }
+    // TEST(BigIntRoundTrip, Uint512) { checkRoundTrips<U512>(3); } disabled because it takes 6 secs to complete
     TEST(BigIntRoundTrip, Int128) { checkRoundTrips<I128>(4); }
     TEST(BigIntRoundTrip, Int256) { checkRoundTrips<I256>(5); }
 

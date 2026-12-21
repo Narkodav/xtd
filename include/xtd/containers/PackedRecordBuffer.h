@@ -1,4 +1,6 @@
+#pragma once
 #include "xtd/StdHeaders.h"
+
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/containers/Array.h"
 #include "xtd/containers/Span.h"

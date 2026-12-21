@@ -1,9 +1,9 @@
 #pragma once
 #include "xtd/StdHeaders.h"
+
 #include "xtd/Macros.h"
 #include "xtd/memory/Lifetime.h"
 #include "xtd/containers/Tuple.h"
-#include <type_traits>
 
 namespace xtd::containers {
 

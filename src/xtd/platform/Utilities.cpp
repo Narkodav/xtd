@@ -1,11 +1,5 @@
 #include "xtd/platform/Utilities.h"
 
-#include <climits>
-#include <cstdint>
-#include <ctime>
-#include <minwinbase.h>
-#include <winnt.h>
-
 static_assert(sizeof(std::atomic<uint32_t>) == sizeof(uint32_t));
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
 
@@ -14,6 +8,9 @@ static_assert(std::atomic<uint32_t>::is_always_lock_free);
     #include <windows.h>
     #include <fileapi.h>
     #include <synchapi.h>
+    #include <minwinbase.h>
+    #include <winnt.h>
+
 #elif defined(XTD_PLATFORM_LINUX)
     #include <linux/futex.h>
     #include <sys/syscall.h>
@@ -1293,10 +1290,10 @@ namespace xtd::platform {
             info.size = infoNative.nFileSizeLow;
 
             constexpr int64_t EPOCH_DIFF_100NS = 116444736000000000ULL; // 1601 -> 1970
-            auto toNs = [](const FILETIME& ft) -> int64_t {
+            auto toNs = [](const FILETIME& ft) -> xtd::time::NanoSecond<> {
                 int64_t t = (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
                 t -= EPOCH_DIFF_100NS;
-                return t * 100;
+                return xtd::time::NanoSecond<>(t * 100);
             };
 
             info.lastAccessTime = toNs(infoNative.ftLastAccessTime);
@@ -1331,8 +1328,8 @@ namespace xtd::platform {
 
             info.size = static_cast<uint64_t>(st.st_size);
 
-            auto toNs = [](const timespec& ts) -> int64_t {
-                return static_cast<int64_t>(ts.tv_sec) * 1'000'000'000LL + ts.tv_nsec;
+            auto toNs = [](const timespec& ts) -> xtd::time::NanoSecond<> {
+                return xtd::time::NanoSecond<>(static_cast<int64_t>(ts.tv_sec) * 1'000'000'000LL + ts.tv_nsec);
             };
 
         #if defined(__APPLE__)
@@ -1448,4 +1445,212 @@ namespace xtd::platform {
     #endif
     }
 
+    inline bool isDotEntry(const NativeCharType* name) { return name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0)); }
+
+    OpenDirectoryIteratorResult openDirectoryIterator(const NativeCharType* name, DirectoryIterator& it, uint32_t& osError) noexcept {
+    #if defined(XTD_PLATFORM_WINDOWS)
+        auto& data = *reinterpret_cast<WIN32_FIND_DATAW*>(it.findDataW);
+        it.hFind = FindFirstFileExW(
+            name,
+            FindExInfoBasic,              // skips the 8.3 short name lookup, faster
+            &data,
+            FindExSearchNameMatch,
+            nullptr,
+            FIND_FIRST_EX_LARGE_FETCH);   // bigger buffer, fewer syscalls
+        if(it.hFind == INVALID_HANDLE_VALUE) {
+            osError = ::GetLastError();
+            switch (osError) {
+                case ERROR_PATH_NOT_FOUND:  return OpenDirectoryIteratorResult::PathNotFound;
+                case ERROR_FILE_NOT_FOUND:  return OpenDirectoryIteratorResult::EndOfDirectory;
+                case ERROR_ACCESS_DENIED:   return OpenDirectoryIteratorResult::AccessDenied;
+                case ERROR_INVALID_NAME:    return OpenDirectoryIteratorResult::InvalidName;
+                default:                    return OpenDirectoryIteratorResult::Unknown;
+            }
+        }
+        //Skip dot entries
+        for(;;) {
+            if(!isDotEntry(data.cFileName)) break;
+            if(::FindNextFileW(it.hFind, &data)) continue;
+            else {
+                uint32_t closeError;
+                osError = ::GetLastError();
+                closeDirectoryIterator(it, closeError); // Ignore result
+                switch (osError) {
+                    case ERROR_NO_MORE_FILES:   return OpenDirectoryIteratorResult::EndOfDirectory;
+                    default:                    return OpenDirectoryIteratorResult::Unknown;
+                }
+            }
+        };
+    #else
+        DIR* d = opendir(name);
+        it.dir = reinterpret_cast<void*>(d);
+        if(!d) {
+            osError = static_cast<uint32_t>(errno);
+            switch (errno) {
+                default:            return OpenDirectoryIteratorResult::Unknown;
+            }
+        }
+        it.fd = dirfd(d);
+        for(;;) {
+            errno = 0;
+            const dirent* e = readdir(d);
+            if(!e) {
+                uint32_t closeError;
+                osError = errno;
+                closeDirectoryIterator(it, closeError); // Ignore result
+                switch (osError) {
+                    case 0:     return OpenDirectoryIteratorResult::EndOfDirectory; // errno 0 means a clean end
+                    default:    return OpenDirectoryIteratorResult::Unknown;
+                }
+            }
+            if(!isDotEntry(e->d_name)) { it.current = e; break; }
+        }
+    #endif
+        return OpenDirectoryIteratorResult::Ok;
+    }
+    CloseDirectoryIteratorResult closeDirectoryIterator(DirectoryIterator& it, uint32_t& osError) noexcept {
+    #if defined(XTD_PLATFORM_WINDOWS)
+        if(::FindClose(it.hFind)) {
+            it.hFind = nullptr; // Identifies an end iterator
+            return CloseDirectoryIteratorResult::Ok;
+        }
+        osError = ::GetLastError();
+        switch (osError) {
+            default:     return CloseDirectoryIteratorResult::Unknown;
+        }
+    #else
+        if(!closedir(reinterpret_cast<DIR*>(it.dir))) {
+            it.dir = nullptr; // Identifies an end iterator
+            return CloseDirectoryIteratorResult::Ok;
+        }
+        osError = errno;
+        switch (osError) {
+            case EBADF:  return CloseDirectoryIteratorResult::InvalidArgument;
+            default:     return CloseDirectoryIteratorResult::Unknown;
+        }
+    #endif
+    }
+
+    // Advances the current directory iterator
+    XTD_API IterateDirectoryResult iterateDirectory(DirectoryIterator& it, uint32_t& osError) noexcept {
+    #if defined(XTD_PLATFORM_WINDOWS)
+        auto& data = *reinterpret_cast<WIN32_FIND_DATAW*>(it.findDataW);
+        //skip entries like . and .., they are shortcuts for current directory and parent directory
+        do {
+            if(!::FindNextFileW(it.hFind, &data)) {
+                osError = ::GetLastError();
+                return osError == ERROR_NO_MORE_FILES ? IterateDirectoryResult::EndOfDirectory : IterateDirectoryResult::Unknown;
+            }
+        } while(isDotEntry(data.cFileName));
+    #else
+        for(;;) {
+            errno = 0;
+            const dirent* e = readdir(static_cast<DIR*>(it.dir));
+            if(!e) {
+                it.current = nullptr;
+                osError = errno;
+                switch (osError) {
+                    case 0:     return IterateDirectoryResult::EndOfDirectory; // errno 0 means a clean end
+                    default:    return IterateDirectoryResult::Unknown;
+                }
+            }
+            if(!isDotEntry(e->d_name)) { it.current = e; break; }
+        }
+    #endif
+        return IterateDirectoryResult::Ok;
+    }
+
+    // Free on both platforms, UB if called on an end directory
+    const NativeCharType* iteratorEntryName(const DirectoryIterator& it) noexcept {
+    #if defined(XTD_PLATFORM_WINDOWS)
+        return reinterpret_cast<const WIN32_FIND_DATAW*>(it.findDataW)->cFileName;
+    #else
+        return reinterpret_cast<const dirent*>(it.current)->d_name;
+    #endif
+    }
+
+    // Free on windows, one syscall on posix
+    IteratorEntryInfoResult iteratorEntryInfo(const DirectoryIterator& it, DirectoryEntryInfo& info, uint32_t& osError) noexcept {
+    #if defined(XTD_PLATFORM_WINDOWS)
+        (void)osError;
+        const WIN32_FIND_DATAW& data = *reinterpret_cast<const WIN32_FIND_DATAW*>(it.findDataW);
+        // Defined locally because older SDKs lack some of these.
+        constexpr DWORD ReparseTagMountPoint  = 0xA0000003;
+        constexpr DWORD ReparseTagSymlink     = 0xA000000C;
+        constexpr DWORD ReparseTagAppExecLink = 0x8000001B;
+        constexpr DWORD ReparseTagAfUnix      = 0x80000023;
+        constexpr DWORD ReparseTagLxSymlink   = 0xA000001D;
+        constexpr DWORD ReparseTagLxFifo      = 0x80000024;
+        constexpr DWORD ReparseTagLxChr       = 0x80000025;
+        constexpr DWORD ReparseTagLxBlk       = 0x80000026;
+
+        info.type = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? PathType::Directory : PathType::File;
+        if(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT){
+            switch (data.dwReserved0) {
+                case ReparseTagSymlink:
+                case ReparseTagLxSymlink:   info.type = PathType::Symlink;      break;
+                case ReparseTagMountPoint:  info.type = PathType::Junction;     break;
+                case ReparseTagAppExecLink: info.type = PathType::AppExecLink;  break;
+                case ReparseTagAfUnix:      info.type = PathType::Socket;       break;
+                case ReparseTagLxFifo:      info.type = PathType::Fifo;         break;
+                case ReparseTagLxChr:       info.type = PathType::CharDevice;   break;
+                case ReparseTagLxBlk:       info.type = PathType::BlockDevice;  break;
+                default:                    break;
+            }
+        }
+        info.size = (uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+        constexpr int64_t EPOCH_DIFF_100NS = 116444736000000000ULL; // 1601 -> 1970
+        auto toNs = [](const FILETIME& ft) -> xtd::time::NanoSecond<> {
+            int64_t t = (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+            t -= EPOCH_DIFF_100NS;
+            return xtd::time::NanoSecond<>(t * 100);
+        };
+
+        info.lastAccessTime = toNs(data.ftLastAccessTime);
+        info.lastWriteTime = toNs(data.ftLastWriteTime);
+    #else
+        const dirent* e = static_cast<const dirent*>(it.current);
+        if(::fstatat(it.fd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+            osError = static_cast<uint32_t>(errno);
+            switch (errno) {
+                case ENOENT:
+                case ENOTDIR:       return IteratorEntryInfoResult::FileNotFound;
+                case EACCES:
+                case EPERM:         return IteratorEntryInfoResult::AccessDenied;
+                case ENAMETOOLONG:
+                case EILSEQ:        return IteratorEntryInfoResult::InvalidName;
+                case EINVAL:
+                case EFAULT:        return IteratorEntryInfoResult::InvalidArgument;
+                default:            return IteratorEntryInfoResult::Unknown;
+            }
+        }
+
+        switch (st.st_mode & S_IFMT) {
+            case S_IFREG:  info.type = PathType::File;        break;
+            case S_IFDIR:  info.type = PathType::Directory;   break;
+            case S_IFLNK:  info.type = PathType::Symlink;     break;
+            case S_IFBLK:  info.type = PathType::BlockDevice; break;
+            case S_IFCHR:  info.type = PathType::CharDevice;  break;
+            case S_IFIFO:  info.type = PathType::Fifo;        break;
+            case S_IFSOCK: info.type = PathType::Socket;      break;
+            default:       info.type = PathType::Other;       break;
+        }
+
+        info.size = static_cast<uint64_t>(st.st_size);
+
+        auto toNs = [](const timespec& ts) -> xtd::time::NanoSecond<> {
+            return xtd::time::NanoSecond<>(static_cast<int64_t>(ts.tv_sec) * 1'000'000'000LL + ts.tv_nsec);
+        };
+
+    #if defined(__APPLE__)
+        info.lastAccessTime = toNs(st.st_atimespec);
+        info.lastWriteTime  = toNs(st.st_mtimespec);
+    #else
+        info.lastAccessTime = toNs(st.st_atim);
+        info.lastWriteTime  = toNs(st.st_mtim);
+    #endif
+
+    #endif
+        return IteratorEntryInfoResult::Ok;
+    }
 } // namespace xtd

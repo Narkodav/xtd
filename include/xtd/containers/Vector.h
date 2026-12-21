@@ -1,4 +1,6 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/allocators/NewAllocators.h"
 #include "xtd/allocators/Traits.h"
 #include "xtd/debug/Checks.h"
@@ -8,12 +10,6 @@
 #include "xtd/memory/Lifetime.h"
 #include "xtd/Macros.h"
 #include "xtd/utility/Functions.h"
-
-#include <concepts>
-#include <initializer_list>
-#include <stdexcept>
-#include <type_traits>
-#include <utility>
 
 namespace xtd::containers {
     template<xtd::allocators::AllocatorT A, GrowthStrategyT G>

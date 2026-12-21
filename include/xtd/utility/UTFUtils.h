@@ -119,4 +119,88 @@ namespace xtd::utility {
         }
         return out;
     }
+
+    // Converts [first, last) from UTF-8 to UTF-16, writing to out. Returns the new output iterator.
+    // Ill-formed input produces U+FFFD (one per maximal invalid prefix, as in decodeUTF8).
+    // The caller must ensure out has room for up to (last - first) UTF-16 units:
+    // every UTF-8 sequence yields at most as many UTF-16 units as it has bytes, so source size must be at least equal to destination size
+    // Source must be random access (decodeUTF8 indexes into it).
+    template<typename IteratorSrc, typename IteratorDst>
+    constexpr IteratorDst convertUTF8ToUTF16(IteratorSrc first, IteratorSrc last, IteratorDst out) {
+        while(first != last) {
+            char32_t cp = 0;
+            first += decodeUTF8(first, last, cp);
+            out = encodeUtf16(cp, out);
+        }
+        return out;
+    }
+
+    // Converts [first, last) from UTF-8 to UTF-32, writing to out. Returns the new output iterator.
+    // Ill-formed input produces U+FFFD (one per maximal invalid prefix, as in decodeUTF8).
+    // The caller must ensure out has room for up to (last - first) UTF-32 units:
+    // every UTF-8 sequence yields at most as many UTF-32 units as it has bytes, so source size must be at least equal to destination size
+    // Source must be random access (decodeUTF8 indexes into it).
+    template<typename IteratorSrc, typename IteratorDst>
+    constexpr IteratorDst convertUTF8ToUTF32(IteratorSrc first, IteratorSrc last, IteratorDst out) {
+        while(first != last) {
+            first += decodeUTF8(first, last, *out);
+            ++out;
+        }
+        return out;
+    }
+
+    // Converts [first, last) from UTF-16 to UTF-32, writing to out. Returns the new output iterator.
+    // Ill-formed input produces U+FFFD (one per maximal invalid prefix, as in decodeUTF8).
+    // The caller must ensure out has room for up to (last - first) UTF-32 units:
+    // every UTF-16 sequence yields at most as many UTF-32 units as it has limbs, so source size must be at least equal to destination size
+    // Source must be random access (decodeUTF16 indexes into it).
+    template<typename IteratorSrc, typename IteratorDst>
+    constexpr IteratorDst convertUTF16ToUTF32(IteratorSrc first, IteratorSrc last, IteratorDst out) {
+        while(first != last) {
+            first += decodeUTF16(first, last, *out);
+            ++out;
+        }
+        return out;
+    }
+
+    // Converts [first, last) from UTF-16 to UTF-8, writing to out. Returns the new output iterator.
+    // Lone surrogates produce U+FFFD (as in decodeUTF16), so the output is always well-formed UTF-8.
+    // The caller must ensure out has room for up to 3 * (last - first) bytes:
+    // the worst case is a BMP character needing 3 bytes per UTF-16 unit.
+    // Source must be random access (decodeUTF16 indexes into it).
+    template<typename IteratorSrc, typename IteratorDst>
+    constexpr IteratorDst convertUTF16ToUTF8(IteratorSrc first, IteratorSrc last, IteratorDst out) {
+        while(first != last) {
+            char32_t cp = 0;
+            first += decodeUTF16(first, last, cp);
+            out = encodeUTF8(cp, out);
+        }
+        return out;
+    }
+
+    // Converts [first, last) from UTF-32 to UTF-8, writing to out. Returns the new output iterator.
+    // The caller must ensure out has room for up to 4 * (last - first) bytes:
+    // the worst case is a BMP character needing 4 bytes per UTF-32 unit.
+    // Source must be random access (encodeUTF8 indexes into it).
+    template<typename IteratorSrc, typename IteratorDst>
+    constexpr IteratorDst convertUTF32ToUTF8(IteratorSrc first, IteratorSrc last, IteratorDst out) {
+        while(first != last) {
+            out = encodeUTF8(*first, out); 
+            ++first;
+        }
+        return out;
+    }
+
+    // Converts [first, last) from UTF-32 to UTF-16, writing to out. Returns the new output iterator.
+    // The caller must ensure out has room for up to 2 * (last - first) bytes:
+    // the worst case is a BMP character needing 2 bytes per UTF-32 unit.
+    // Source must be random access (encodeUTF16 indexes into it).
+    template<typename IteratorSrc, typename IteratorDst>
+    constexpr IteratorDst convertUTF32ToUTF16(IteratorSrc first, IteratorSrc last, IteratorDst out) {
+        while(first != last) {
+            out = encodeUTF16(*first, out); 
+            ++first;
+        }
+        return out;
+    }
 }

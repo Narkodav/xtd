@@ -1,6 +1,7 @@
 #pragma once
+#include "xtd/StdHeaders.h"
+
 #include "xtd/memory/Lifetime.h"
-#include <type_traits>
 
 namespace xtd::containers {
     template<typename T>

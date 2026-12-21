@@ -1,6 +1,7 @@
 #pragma once
 #include "xtd/StdHeaders.h"
 #include "xtd/Macros.h"
+#include "xtd/containers/Callback.h"
 #include "xtd/platform/Macros.h"
 #include "xtd/time/Duration.h"
 #include "xtd/utility/Flag.h"
@@ -299,4 +300,100 @@ namespace xtd::platform {
     XTD_API RemoveDirectoryResult removeDirectory(const NativeCharType* name, uint32_t& osError) noexcept;
     inline RemoveDirectoryResult removeDirectory(const NativeCharType* name) noexcept { uint32_t osError; return removeDirectory(name, osError); }
 
+#ifdef XTD_PLATFORM_WINDOWS
+    // struct that holds platform specific data, generally assumed to be opaque
+    struct DirectoryIterator {
+        void* hFind = nullptr;
+        alignas(4) std::byte findDataW[592]; // Storage space for WIN32_FIND_DATAW, the size and alignment is the same for x86 and x64
+    };
+#else
+    struct DirectoryIterator {
+        void* dir = nullptr;
+        int fd;
+        const void* current;
+    };
+#endif
+
+    inline DirectoryIterator directoryEndIterator() { 
+#ifdef XTD_PLATFORM_WINDOWS
+    return {nullptr, {} };
+#else
+    return {nullptr, 0, nullptr };
+#endif
+    }
+    inline bool directoryIteratorIsEnd(const DirectoryIterator& it) {
+#ifdef XTD_PLATFORM_WINDOWS
+    return it.hFind == nullptr;
+#else
+    return it.dir == nullptr;
+#endif
+    }
+
+    enum class OpenDirectoryIteratorResult {
+        Ok,
+        PathNotFound,
+        AccessDenied,
+        InvalidName,
+        EndOfDirectory,
+        Unknown,
+    };
+
+    // The directory name must end with \* on windows, if result is anything but Ok the handle is invalid and the caller doesn't need to close it
+    XTD_API OpenDirectoryIteratorResult openDirectoryIterator(const NativeCharType* name, DirectoryIterator& it, uint32_t& osError) noexcept;
+    inline OpenDirectoryIteratorResult openDirectoryIterator(const NativeCharType* name, DirectoryIterator& it) noexcept {
+        uint32_t osError; return openDirectoryIterator(name, it, osError);
+    }
+
+    enum class CloseDirectoryIteratorResult {
+        Ok,
+        InvalidArgument,
+        Unknown
+    };
+    XTD_API CloseDirectoryIteratorResult closeDirectoryIterator(DirectoryIterator& it, uint32_t& osError) noexcept;
+    inline CloseDirectoryIteratorResult closeDirectoryIterator(DirectoryIterator& it) noexcept {
+        uint32_t osError; return closeDirectoryIterator(it, osError);
+    }
+
+    enum class IterateDirectoryResult {
+        Ok,
+        EndOfDirectory,
+        Unknown
+    };
+
+    struct DirectoryEntryInfo {
+        PathType type;
+        uint64_t size;
+        xtd::time::NanoSecond<> lastAccessTime;
+        xtd::time::NanoSecond<> lastWriteTime;
+    };
+
+    // Advances the current directory iterator and calls a callback, a callback is necessary because its the only way to pass the name without heap allocation
+    XTD_API IterateDirectoryResult iterateDirectory(DirectoryIterator& it, uint32_t& osError) noexcept;
+    inline IterateDirectoryResult iterateDirectory(DirectoryIterator& it) noexcept {
+        uint32_t osError; return iterateDirectory(it, osError);
+    }
+
+    // Free on both platforms, UB if called on an end directory
+    XTD_API const NativeCharType* iteratorEntryName(const DirectoryIterator& it) noexcept;
+
+    enum class IteratorEntryInfoResult {
+        Ok,
+        FileNotFound,
+        AccessDenied,
+        InvalidName,
+        InvalidArgument,
+        Unknown
+    };
+    // Free on windows, one syscall on posix
+    XTD_API IteratorEntryInfoResult iteratorEntryInfo(const DirectoryIterator& it, DirectoryEntryInfo& info, uint32_t& osError) noexcept;
+    inline IteratorEntryInfoResult iteratorEntryInfo(const DirectoryIterator& it, DirectoryEntryInfo& info) noexcept {
+        uint32_t osError; return iteratorEntryInfo(it, info, osError);
+    }
+#ifdef XTD_PLATFORM_WINDOWS
+    constexpr inline NativeCharType getNativeDirSeparator() noexcept { return NativeCharType('\\'); }
+    constexpr inline NativeCharType getOtherDirSeparator() noexcept { return NativeCharType('/'); }
+#else
+    constexpr inline NativeCharType getNativeDirSeparator() noexcept { return NativeCharType('/'); }
+    constexpr inline NativeCharType getOtherDirSeparator() noexcept { return NativeCharType('\\'); }
+#endif
 }

@@ -1,8 +1,5 @@
 #pragma once
-#include <type_traits>
-#include <utility>
-#include <concepts>
-#include <stdexcept>
+#include "xtd/StdHeaders.h"
 
 #include "xtd/containers/ListIterators.h"
 #include "xtd/allocators/NewAllocators.h"

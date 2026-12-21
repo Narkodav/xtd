@@ -5,7 +5,6 @@
 #include "xtd/containers/PointerIterators.h"
 #include "xtd/containers/Pair.h"
 #include "xtd/utility/Functions.h"
-#include <type_traits>
 
 namespace xtd::containers {
     static constexpr size_t spanDynamicSize = std::numeric_limits<size_t>::max();
@@ -123,7 +122,7 @@ namespace xtd::containers {
     };
 
     template<typename T, size_t _size>
-    class Span : public SpanFunctionsConst<Span<T, _size>, T, size_t, T*> {
+    class Span : public SpanFunctionsConst<Span<T, _size>, T, size_t, T*, StaticContiguousContainerTag> {
     public:
         using ValueType = T;
         using SizeType = size_t;
@@ -185,7 +184,7 @@ namespace xtd::containers {
     static_assert(ArrayContainerType<Span<int, 1>>, "Sized Span must satisfy ArrayContainerType");
 
     template<typename T>
-    class Span<T, spanDynamicSize> : public SpanFunctionsConst<Span<T, spanDynamicSize>, T, size_t, T*> {
+    class Span<T, spanDynamicSize> : public SpanFunctionsConst<Span<T, spanDynamicSize>, T, size_t, T*, ContiguousContainerTag> {
     public:
         using ValueType = T;
         using SizeType = size_t;
