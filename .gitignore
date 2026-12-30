@@ -9,14 +9,15 @@
 !README.md
 !LICENSE.txt
 !meson.build
-!CmakeLists.txt
-!CmakePresets.json
+!meson.options
+!CMakeLists.txt
+!CMakePresets.json
 
 # Dirs
-!src/
-!src/**
-!include/
-!include/**
+!freestanding/
+!freestanding/**
+!hosted/
+!hosted/**
 !tests/
 !tests/**
 !Vendor/
