@@ -1,14 +1,14 @@
-hosted_inc = include_directories('include')
+xtd_hosted_inc = include_directories('include')
 
-deps = [freestanding_dep]
-pc_libs = []
+xtd_lib_deps = [xtd_freestanding_dep]
+xtd_pc_libs = []
 if host_machine.system() == 'windows'
     # WaitOnAddress / WakeByAddress* live in Synchronization.lib
-    deps += meson.get_compiler('cpp').find_library('synchronization')
-    pc_libs += ['-lsynchronization']
+    xtd_lib_deps += meson.get_compiler('cpp').find_library('synchronization')
+    xtd_pc_libs += ['-lsynchronization']
 endif
 
-sources = files(
+xtd_sources = files(
     'src/xtd/threading/NativeThread.cpp',
     'src/xtd/time/Detail.cpp',
     'src/xtd/platform/Utilities.cpp',
@@ -19,58 +19,58 @@ install_subdir('include',
     strip_directory : true,
 )
 
-lib_type = get_option('default_library')
-build_type = get_option('debug') ? 'debug' : 'release'
-lib_types = lib_type == 'both' ? ['shared', 'static'] : [lib_type]
+xtd_lib_type = get_option('default_library')
+xtd_build_type = get_option('debug') ? 'debug' : 'release'
+xtd_lib_types = xtd_lib_type == 'both' ? ['shared', 'static'] : [xtd_lib_type]
 
 # Filled here, used by tests/meson.build
 xtd_deps = {}
 
-foreach t : lib_types
-    lib_name = 'xtd_' + build_type + '_' + t
-    pkg_name = 'xtd-' + build_type + '-' + t
+foreach t : xtd_lib_types
+    xtd_lib_name = 'xtd_' + xtd_build_type + '_' + t
+    xtd_pkg_name = 'xtd-' + xtd_build_type + '-' + t
 
     if t == 'shared'
-        build_args = ['-DXTD_BUILD_SHARED']
-        compile_args = ['-DXTD_SHARED']
+        xtd_build_args = ['-DXTD_BUILD_SHARED']
+        xtd_compile_args = ['-DXTD_SHARED']
 
-        lib = shared_library(lib_name, sources,
-            include_directories : hosted_inc,
-            dependencies : deps,
-            cpp_args : build_args,
+        xtd_lib = shared_library(xtd_lib_name, xtd_sources,
+            include_directories : xtd_hosted_inc,
+            dependencies : xtd_lib_deps,
+            cpp_args : xtd_build_args,
             gnu_symbol_visibility : 'hidden',
             install : true,
             version : meson.project_version(),
         )
     else
-        build_args = ['-DXTD_STATIC']
-        compile_args = ['-DXTD_STATIC']
+        xtd_build_args = ['-DXTD_STATIC']
+        xtd_compile_args = ['-DXTD_STATIC']
 
-        lib = static_library(lib_name, sources,
-            include_directories : hosted_inc,
-            dependencies : deps,
-            cpp_args : build_args,
+        xtd_lib = static_library(xtd_lib_name, xtd_sources,
+            include_directories : xtd_hosted_inc,
+            dependencies : xtd_lib_deps,
+            cpp_args : xtd_build_args,
             gnu_symbol_visibility : 'hidden',
             install : true,
             pic : true,
         )
     endif
 
-    dep = declare_dependency(
-        link_with : lib,
-        include_directories : hosted_inc,
-        dependencies : deps,
-        compile_args : compile_args,
+    xtd_hosted_dep = declare_dependency(
+        link_with : xtd_lib,
+        include_directories : xtd_hosted_inc,
+        dependencies : xtd_lib_deps,
+        compile_args : xtd_compile_args,
     )
 
-    meson.override_dependency('xtd', dep, static : t == 'static')
-    xtd_deps += {t : dep}
+    meson.override_dependency('xtd', xtd_hosted_dep, static : t == 'static')
+    xtd_deps += {t : xtd_hosted_dep}
 
-    pkg.generate(lib,
-        name : pkg_name,
-        filebase : pkg_name,
-        description : 'An extended std library for c++ ' + build_type + ' ' + t,
-        extra_cflags : compile_args,
-        libraries_private : pc_libs,
+    pkg.generate(xtd_lib,
+        name : xtd_pkg_name,
+        filebase : xtd_pkg_name,
+        description : 'An extended std library for c++ ' + xtd_build_type + ' ' + t,
+        extra_cflags : xtd_compile_args,
+        libraries_private : xtd_pc_libs,
     )
 endforeach

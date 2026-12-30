@@ -323,7 +323,7 @@ namespace xtd::utility {
             xtd::utility::apply([&](auto&& formatter, auto&& spec, auto&& arg, auto&& range){
                 while(true) {
                     auto it = scratch.find(CharT('{'));
-                    XTD_DEBUG_VERIFY(it != scratch.end(), "Format string has no placeholder for an arg");
+                    XTD_DEBUG_VERIFY(it < scratch.end(), "Format string has no placeholder for an arg");
                     scratch = scratch.right(it + 1);
                     XTD_DEBUG_VERIFY(!scratch.empty(), "Format string has no closing bracket '}' for a placeholder");
                     if(scratch.front() == CharT('{')) scratch = scratch.right(1);
@@ -350,7 +350,7 @@ namespace xtd::utility {
     template<typename CharT, template<typename, typename> typename F = Formatter, typename... Args>
     requires (FormatterT<F, std::remove_cvref_t<Args>, CharT> && ...)
     constexpr CharT* toChars(xtd::containers::Span<CharT> dst, xtd::containers::StringViewBase<CharT> str, FormatStats<CharT, F, Args...>& stats) {
-        XTD_DEBUG_VERIFY(dst.size() >= str.size(), "Size of the destination buffer must be equal to or bigger than the source string");
+        XTD_DEBUG_VERIFY(dst.size() >= stats.size, "Size of the destination buffer must be equal to or bigger than the stats size");
 
         auto out = dst.data();
         auto cursor = str.begin();

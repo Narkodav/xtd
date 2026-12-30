@@ -1404,7 +1404,7 @@ namespace xtd::platform {
             default:                    return CreateDirectoryResult::Unknown;
         }
     #else
-        if(mkdir(name, mode_t()) == 0) return CreateDirectoryResult::Ok;
+        if(mkdir(name, 0777) == 0) return CreateDirectoryResult::Ok;
 
         osError = static_cast<uint32_t>(errno);
         switch (errno) {
@@ -1414,8 +1414,9 @@ namespace xtd::platform {
             case EACCES:        return CreateDirectoryResult::AccessDenied;
             case EEXIST:        return CreateDirectoryResult::AlreadyExists;
             case ENOENT:
-            case ENOTDIR:
+            case ENOTDIR:       return CreateDirectoryResult::PathNotFound;
             case EINVAL:        return CreateDirectoryResult::InvalidName;
+            case ENAMETOOLONG:  return CreateDirectoryResult::NameTooLong;
             default:            return CreateDirectoryResult::Unknown;
         }
     #endif

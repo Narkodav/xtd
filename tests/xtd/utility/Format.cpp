@@ -41,21 +41,21 @@ std::basic_string<CharT> formatStringT(
     );
 }
 
-template <typename... Args>
-consteval void formatStringConst(StringView fmt, Args&&... args)
-{
-    auto result = xtd::utility::format<char>(
-        fmt, std::forward<Args>(args)...
-    );
-}
+// template <typename... Args>
+// consteval void formatStringConst(StringView fmt, Args&&... args)
+// {
+//     auto result = xtd::utility::format<char>(
+//         fmt, std::forward<Args>(args)...
+//     );
+// }
 
-template <typename CharT, typename... Args>
-consteval void formatStringConstT(xtd::containers::StringViewBase<CharT> fmt, Args&&... args)
-{
-    auto result = xtd::utility::format<char>(
-        fmt, std::forward<Args>(args)...
-    );
-}
+// template <typename CharT, typename... Args>
+// consteval void formatStringConstT(xtd::containers::StringViewBase<CharT> fmt, Args&&... args)
+// {
+//     auto result = xtd::utility::format<char>(
+//         fmt, std::forward<Args>(args)...
+//     );
+// }
 
 // ------------------------------------------------------------
 // Basic integer formatting
@@ -242,42 +242,27 @@ TEST(FormatterTests, HandlesLiteralTextWithoutArguments)
 
 TEST(FormatterTests, RejectsMissingPlaceholder)
 {
-    EXPECT_THROW(
-        formatString("Hello world", 42),
-        std::runtime_error
-    );
+    EXPECT_DEATH(formatString("Hello world", 42), "");
 }
 
 TEST(FormatterTests, RejectsTooFewArguments)
 {
-    EXPECT_THROW(
-        formatString("{} {}", 42),
-        std::runtime_error
-    );
+    EXPECT_DEATH(formatString("{} {}", 42), "");
 }
 
 TEST(FormatterTests, RejectsInvalidBase)
 {
-    EXPECT_THROW(
-        formatString("{base=invalid}", 42),
-        std::runtime_error
-    );
+    EXPECT_DEATH(formatString("{base=invalid}", 42), "");
 }
 
 TEST(FormatterTests, RejectsInvalidAlignment)
 {
-    EXPECT_THROW(
-        formatString("{align=center}", 42),
-        std::runtime_error
-    );
+    EXPECT_DEATH(formatString("{align=center}", 42), "");
 }
 
 TEST(FormatterTests, RejectsMissingClosingBrace)
 {
-    EXPECT_THROW(
-        formatString("{", 42),
-        std::runtime_error
-    );
+    EXPECT_DEATH(formatString("{", 42), "");
 }
 
 // ------------------------------------------------------------

@@ -8,12 +8,13 @@ project('xtd', 'cpp',
 
 pkg = import('pkgconfig')
 
-# Freestanding, always available
-subdir('freestanding')
+xtd_freestanding = get_option('freestanding')
+xtd_freestanding_args = xtd_freestanding ? ['-ffreestanding'] : []
 
-if get_option('hosted')
+# Freestanding, always available
+subdir('freestanding')   # add cpp_args : freestanding_args to its library
+
+if not xtd_freestanding
     subdir('hosted')
-    if get_option('tests')
-        subdir('tests')
-    endif
+    subdir('tests')
 endif

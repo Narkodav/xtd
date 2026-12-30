@@ -1,0 +1,2 @@
+option('freestanding', type : 'boolean', value : false, description : 'Build only the freestanding modules')
+option('tests', type : 'boolean', value : true, description : 'Build the tests')

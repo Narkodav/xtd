@@ -79,8 +79,10 @@ namespace xtd::filesystem {
             size_t size = 0;
             xtd::utility::memcpy(path.begin(), path.end(), buff);
             size += path.size();
+#ifdef XTD_PLATFORM_WINDOWS
             if(!path.isDir()) buff[size++] = xtd::platform::getNativeDirSeparator();
             buff[size++] = '*';
+#endif
             buff[size++] = 0;
             return xtd::platform::openDirectoryIterator(buff, it);
         }

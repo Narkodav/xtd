@@ -283,6 +283,7 @@ namespace xtd::platform {
         AlreadyExists,
         AccessDenied,
         InvalidName,
+        NameTooLong,
         Unknown
     };
     

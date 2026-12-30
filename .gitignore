@@ -9,7 +9,7 @@
 !README.md
 !LICENSE.txt
 !meson.build
-!meson.options
+!meson_options.txt
 !CMakeLists.txt
 !CMakePresets.json
 

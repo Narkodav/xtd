@@ -1,8 +1,9 @@
-freestanding_inc = include_directories('include')
+xtd_freestanding_inc = include_directories('include')
 
 # Header-only: compiled with the consumer's flags and C++ standard
-freestanding_dep = declare_dependency(include_directories : freestanding_inc)
-meson.override_dependency('xtd-freestanding', freestanding_dep)
+xtd_freestanding_dep = declare_dependency(include_directories : xtd_freestanding_inc)
+
+meson.override_dependency('xtd-freestanding', xtd_freestanding_dep)
 
 install_subdir('include',
     install_dir : get_option('includedir'),

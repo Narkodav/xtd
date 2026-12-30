@@ -125,7 +125,8 @@ namespace {
     TEST_F(OperationsTest, CreateDirectoryFailsIfComponentIsTooLong) {
         const auto dir = root / std::string(300, 'n');
         EXPECT_NE(createDirectory(view(dir)), CreateDirectoryResult::Ok);
-        EXPECT_FALSE(stdfs::exists(dir));
+        std::error_code ec;
+        EXPECT_FALSE(stdfs::exists(dir, ec)); // error code overload doesn't throw
     }
 
     TEST_F(OperationsTest, CreateDirectoryFailsForEmptyPath) {

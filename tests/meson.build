@@ -3,7 +3,7 @@ gtest_dep = dependency('gtest',
     fallback : ['gtest', 'gtest_main_dep'],
     default_options : ['default_library=static', 'cpp_std=c++26,c++latest'])
 
-test_sources = files(
+xtd_test_sources = files(
     'xtd/containers/Vector.cpp',
     'xtd/containers/String.cpp',
     'xtd/containers/BinaryHeap.cpp',
@@ -27,8 +27,8 @@ test_sources = files(
 )
 
 foreach t, dep : xtd_deps
-    exe = executable('xtd_tests_' + build_type + '_' + t, test_sources,
+    exe = executable('xtd_tests_' + xtd_build_type + '_' + t, xtd_test_sources,
         dependencies : [dep, gtest_dep],
     )
-    test('xtd_tests ' + build_type + ' ' + t, exe)
+    test('xtd_tests ' + xtd_build_type + ' ' + t, exe)
 endforeach
