@@ -51,7 +51,7 @@ template<typename T, typename Hasher = CustomHash>
 struct TestPolicy {
     using HasherType = Hasher;
     using ComparatorType = xtd::containers::DefaultEqualComparator<T>;
-    using AllocatorType = xtd::allocators::AllocatorNew;
+    using AllocatorType = xtd::allocators::AllocatorDefault;
     using GrowthType = xtd::containers::GrowthPowerOfTwo;
 };
 

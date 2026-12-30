@@ -31,8 +31,8 @@ struct Tracked {
     ~Tracked() { --alive; }
 };
 
-inline int val(int x) { return x; }
-inline int val(const Tracked& t) { return t.value; }
+[[maybe_unused]] inline int val(int x) { return x; }
+[[maybe_unused]] inline int val(const Tracked& t) { return t.value; }
 
 template<typename D>
 void expectSame(const D& d, const std::deque<int>& ref) {

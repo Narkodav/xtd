@@ -207,8 +207,8 @@ TEST_P(RootTable, RootParts) {
     const auto& c = GetParam();
     PathView p = P(c.in);
     SCOPED_TRACE(::testing::PrintToString(std::wstring(c.in)));
-    if (c.rootName) EXPECT_EQ(W(p.rootName()),      std::wstring(c.rootName));
-    if (c.rootDir)  EXPECT_EQ(W(p.rootDirectory()), std::wstring(c.rootDir));
+    if (c.rootName) { EXPECT_EQ(W(p.rootName()),      std::wstring(c.rootName)); }
+    if (c.rootDir)  { EXPECT_EQ(W(p.rootDirectory()), std::wstring(c.rootDir)); }
     EXPECT_EQ(W(p.rootPath()),     std::wstring(c.rootPath));
     EXPECT_EQ(W(p.relativePath()), std::wstring(c.relative));
 }

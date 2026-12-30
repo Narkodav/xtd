@@ -18,7 +18,7 @@ namespace {
 // std::less => min-heap, std::greater => max-heap.
 // ---------------------------------------------------------------------------
 template<typename T, typename C>
-using HeapWith = BinaryHeap<T, BinaryHeapPolicy<C, xtd::allocators::AllocatorNew, GrowthPowerOfTwo>>;
+using HeapWith = BinaryHeap<T, BinaryHeapPolicy<C, xtd::allocators::AllocatorDefault, GrowthPowerOfTwo>>;
 
 using MinHeap = HeapWith<int, std::less<int>>;
 using MaxHeap = HeapWith<int, std::greater<int>>;
@@ -279,7 +279,8 @@ TEST_F(BinaryHeapTest, HeapifyAllSizesUpTo64) {
         auto data = randomInts(n, static_cast<unsigned>(n));
         MinHeap h;
         for (size_t i = 0; i < n; ++i) h.push(0);
-        std::copy(data.begin(), data.end(), h.data());
+        // GCC can throw out of bounds access errors here because heap can be zero instantiated
+        if(n > 0) std::copy(data.begin(), data.end(), h.data());
         h.heapify();
         ASSERT_TRUE(isHeap(h, std::less<int>())) << "n = " << n;
     }
@@ -345,10 +346,10 @@ TEST_F(BinaryHeapTest, EraseLastAndOnlyElement) {
 
 // The erase moved-in element can need to go UP, not just down. Build a case for it.
 TEST_F(BinaryHeapTest, EraseRequiringSiftUp) {
-    //         1
-    //       /   \
-    //     50     2
-    //    /  \   / \
+    //         1            |
+    //       /   \          |
+    //     50     2         |
+    //    /  \   / \        |
     //  60   70 3   4     erase 60 => last element (4) moves to its slot, must go up past 50
     MinHeap h;
     for (int i = 0; i < 7; ++i) h.push(0);

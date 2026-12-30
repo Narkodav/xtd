@@ -6,6 +6,7 @@
 
 
 #include "xtd/utility/Format.h"
+#include "xtd/containers/String.h"
 #include "xtd/utility/IntString.h"
 #include "xtd/utility/FloatString.h"
 
@@ -19,6 +20,9 @@ std::string formatString(StringView fmt, Args&&... args)
     auto result = xtd::utility::format(
         fmt, std::forward<Args>(args)...
     );
+    xtd::containers::StringBase<char> str;
+    xtd::containers::Span<char> s = str;
+
 
     return std::string(result.data(), result.size());
 }

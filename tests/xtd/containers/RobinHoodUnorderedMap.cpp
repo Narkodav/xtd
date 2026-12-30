@@ -25,27 +25,27 @@ class RobinHoodUnorderedMapTest : public ::testing::Test {};
 
 struct CustomHash {
     template<typename T>
-    uint64_t operator()(const T& v) const { return xtd::hash::Hash<decltype(v.data)>{}(v.data); }
+    [[maybe_unused]] uint64_t operator()(const T& v) const { return xtd::hash::Hash<decltype(v.data)>{}(v.data); }
 };
 
 // Every key collides: worst case for probing, must still be correct.
 struct ConstantHash {
     template<typename T>
-    uint64_t operator()(const T&) const { return 42; }
+    [[maybe_unused]] uint64_t operator()(const T&) const { return 42; }
 };
 
 // Low bits are always zero, only the high bits differ.
 struct HighBitsOnlyHash {
-    uint64_t operator()(int v) const { return static_cast<uint64_t>(v) << 40; }
+    [[maybe_unused]] uint64_t operator()(int v) const { return static_cast<uint64_t>(v) << 40; }
 };
 
 // Only low bits differ, high bits (control-byte tag in a swiss table) are constant.
 struct LowBitsOnlyHash {
-    uint64_t operator()(int v) const { return static_cast<uint64_t>(v) & 0xFFFFu; }
+    [[maybe_unused]] uint64_t operator()(int v) const { return static_cast<uint64_t>(v) & 0xFFFFu; }
 };
 
 struct StdStringHash {
-    uint64_t operator()(const std::string& s) const { return std::hash<std::string>{}(s); }
+    [[maybe_unused]] uint64_t operator()(const std::string& s) const { return std::hash<std::string>{}(s); }
 };
 
 // The policy is parameterised on the key type.
@@ -53,7 +53,7 @@ template<typename Key, typename Hasher = CustomHash>
 struct TestPolicy {
     using HasherType = Hasher;
     using ComparatorType = xtd::containers::DefaultEqualComparator<Key>;
-    using AllocatorType = xtd::allocators::AllocatorNew;
+    using AllocatorType = xtd::allocators::AllocatorDefault;
     using GrowthType = xtd::containers::GrowthPowerOfTwo;
 };
 
